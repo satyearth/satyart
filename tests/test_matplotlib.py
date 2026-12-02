@@ -226,6 +226,26 @@ def test_additional_chart_types_and_combined_layouts() -> None:
     assert rgba_to_hex(mcolors.to_rgba(l1.get_color())) == TOKENS.purple
     assert rgba_to_hex(mcolors.to_rgba(l2.get_color())) == TOKENS.teal
 
+    # Hexbin, Stackplot, Gantt (broken_barh), Streamplot, Dendrogram
+    fig, ax = plt.subplots()
+    hb = ax.hexbin(rng.normal(size=200), rng.normal(size=200), gridsize=10)
+    satyart.beautify(fig)
+    assert hb.get_cmap().name == "satyart_purple"
+
+    fig, ax = plt.subplots()
+    ax.stackplot([1, 2, 3], [10, 20, 15], [5, 10, 12])
+    satyart.beautify(fig)
+
+    fig, ax = plt.subplots()
+    ax.broken_barh([(1, 4), (6, 2)], (10, 5))
+    satyart.beautify(fig)
+
+    fig, ax = plt.subplots()
+    sx, sy = np.meshgrid(np.linspace(-2, 2, 10), np.linspace(-2, 2, 10))
+    ax.streamplot(sx, sy, -sy, sx)
+    satyart.beautify(fig)
+    assert rgba_to_hex(ax.patches[0].get_facecolor()) == TOKENS.purple
+
 
 def test_edge_cases_log_dates_unicode_nan_negative_empty_axes_and_perf() -> None:
     # Empty axes (valid Axes object with no data)

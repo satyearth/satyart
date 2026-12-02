@@ -127,6 +127,81 @@ DEFAULT_LIBRARY_HEX_COLORS: frozenset[str] = frozenset(
 )
 
 
+_ORDERED_LIBRARY_CYCLES: tuple[tuple[str, ...], ...] = (
+    # Matplotlib tab10
+    (
+        "#1F77B4",
+        "#FF7F0E",
+        "#2CA02C",
+        "#D62728",
+        "#9467BD",
+        "#8C564B",
+        "#E377C2",
+        "#7F7F7F",
+        "#BCBD22",
+        "#17BECF",
+    ),
+    # Seaborn deep
+    (
+        "#4C72B0",
+        "#DD8452",
+        "#55A868",
+        "#C44E52",
+        "#8172B3",
+        "#937860",
+        "#DA8BC3",
+        "#8C8C8C",
+        "#CCB974",
+        "#64B5CD",
+    ),
+    # Classic Matplotlib single-letter colors
+    ("#0000FF", "#FF0000", "#008000", "#00BFBF", "#BF00BF", "#BFBF00", "#000000"),
+    # Plotly default colorway
+    (
+        "#636EFA",
+        "#EF553B",
+        "#00CC96",
+        "#AB63FA",
+        "#FFA15A",
+        "#19D3F3",
+        "#FF6692",
+        "#B6E880",
+        "#FF97FF",
+        "#FECB52",
+    ),
+    # Vega / Altair tableau10
+    (
+        "#4C78A8",
+        "#F58518",
+        "#E45756",
+        "#72B7B2",
+        "#54A24B",
+        "#EECA3B",
+        "#B279A2",
+        "#FF9DA6",
+        "#9D755D",
+        "#BAB0AC",
+    ),
+)
+
+
+def remap_default_library_color(hex_color: str, offset: int = 0) -> str | None:
+    """Map a known default library cycle color to the corresponding SatyArt signature color.
+
+    Preserves exact category-to-legend correspondence even when a plotting library
+    (such as Seaborn) draws artists in reverse order of legend entries. Returns
+    ``None`` if ``hex_color`` is a custom user-defined color.
+    """
+    normalized = hex_color.strip().upper()
+    for cycle in _ORDERED_LIBRARY_CYCLES:
+        if normalized in cycle:
+            idx = cycle.index(normalized)
+            return series_color(idx + offset)
+    if normalized in ("#1F78B4",):  # NetworkX default node color
+        return series_color(offset)
+    return None
+
+
 def is_default_library_color(hex_color: str) -> bool:
     """Return True if ``hex_color`` matches a known plotting library default cycle color."""
     normalized = hex_color.strip().upper()

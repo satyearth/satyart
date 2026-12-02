@@ -12,11 +12,12 @@ from satyart.design.palette import (
     SIGNATURE_PALETTE,
     hex_to_rgba,
     is_default_library_color,
+    remap_default_library_color,
     rgba_to_hex,
     series_color,
 )
 from satyart.design.tokens import TOKENS
-from satyart.design.typography import matplotlib_font_list
+from satyart.design.typography import resolve_installed_matplotlib_font
 from satyart.exceptions import EmptyChartError
 from satyart.styling import has_mro_prefix
 
@@ -87,16 +88,7 @@ def _color_to_hex(color: Any) -> str | None:
 
 def _resolve_installed_mpl_font() -> list[str]:
     """Return installed font families from the SatyArt font stack to avoid findfont warnings."""
-    try:
-        import matplotlib.font_manager as fm
-
-        installed = {f.name for f in fm.fontManager.ttflist}
-        matched = [name for name in matplotlib_font_list() if name in installed]
-        if matched:
-            return matched
-    except Exception:
-        pass
-    return ["DejaVu Sans", "sans-serif"]
+    return resolve_installed_matplotlib_font()
 
 
 def _legend_handles(legend: Any) -> list[Any]:
@@ -107,6 +99,25 @@ def _legend_handles(legend: Any) -> list[Any]:
     return list(handles or [])
 
 
+def _active_mpl_cycle_hexes() -> list[str]:
+    """Return normalized hex colors from Matplotlib's active ``axes.prop_cycle``."""
+    try:
+        import matplotlib as mpl
+
+        cycle = mpl.rcParams.get("axes.prop_cycle")
+        if cycle is not None:
+            cols = cycle.by_key().get("color", [])
+            out: list[str] = []
+            for c in cols:
+                hx = _color_to_hex(c)
+                if hx:
+                    out.append(hx)
+            return out
+    except Exception:
+        pass
+    return []
+
+
 def _is_default_or_unassigned(color: Any) -> bool:
     """Return True if ``color`` is a known default cycle color rather than a semantic user color."""
     if color is None:
@@ -114,7 +125,24 @@ def _is_default_or_unassigned(color: Any) -> bool:
     hx = _color_to_hex(color)
     if hx is None:
         return True
-    return is_default_library_color(hx) or hx in _EXTRA_DEFAULT_HEX
+    return (
+        is_default_library_color(hx)
+        or hx in _EXTRA_DEFAULT_HEX
+        or hx in _active_mpl_cycle_hexes()
+    )
+
+
+def _remap_color(color: Any, offset: int = 0, fallback_idx: int = 0) -> str:
+    """Remap a default library cycle color while preserving its cycle index."""
+    hx = _color_to_hex(color)
+    if hx is not None:
+        active = _active_mpl_cycle_hexes()
+        if hx in active:
+            return series_color(active.index(hx) + offset)
+        mapped = remap_default_library_color(hx, offset=offset)
+        if mapped is not None:
+            return mapped
+    return series_color(offset + fallback_idx)
 
 
 def _build_rounded_clip(rect: Any, ax: Any, radius_pt: float) -> Any:
@@ -388,7 +416,7 @@ class MatplotlibAdapter(BackendAdapter):
         if chart_info["has_bars"]:
             series_used += self._style_bars(ax, chart_info, series_offset + series_used, fonts)
 
-        if chart_info["has_heatmap"]:
+        if chart_info["has_heatmap"] or chart_info["colormapped_polys"] or chart_info["contour_sets"]:
             series_used += self._style_heatmaps(ax, fonts)
 
         if chart_info["has_network"]:
@@ -399,6 +427,9 @@ class MatplotlibAdapter(BackendAdapter):
 
         if chart_info["errorbar_containers"] or chart_info["stem_containers"]:
             self._style_stems_and_errorbars(ax, chart_info, series_offset)
+
+        if chart_info["line_colls"] and not chart_info["has_network"]:
+            self._style_line_collections(ax, chart_info, series_offset)
 
         if chart_info["has_areas"]:
             self._style_area_collections(ax, series_offset)
@@ -453,7 +484,12 @@ class MatplotlibAdapter(BackendAdapter):
         quad_meshes = [c for c in ax.collections if isinstance(c, mcoll.QuadMesh)]
         path_colls = [c for c in ax.collections if isinstance(c, mcoll.PathCollection)]
         line_colls = [c for c in ax.collections if isinstance(c, mcoll.LineCollection)]
-        poly_colls = [c for c in ax.collections if isinstance(c, mcoll.PolyCollection)]
+        all_poly_colls = [c for c in ax.collections if isinstance(c, mcoll.PolyCollection)]
+        colormapped_polys = [pc for pc in all_poly_colls if pc.get_array() is not None]
+        poly_colls = [pc for pc in all_poly_colls if pc.get_array() is None]
+        contour_sets = [
+            c for c in ax.collections if has_mro_prefix(c, "matplotlib.contour")
+        ]
         patch_colls = [c for c in ax.collections if isinstance(c, mcoll.PatchCollection)]
         images = list(ax.images)
 
@@ -505,23 +541,37 @@ class MatplotlibAdapter(BackendAdapter):
             and (bool(line_colls) or bool(fancy_arrows))
         )
 
-        # Distinguish PolyCollection: violinplot vs fill_between / area / contour
+        # Distinguish PolyCollection: violinplot vs fill_between / area / broken_barh
         has_violins = False
         has_areas = False
         if poly_colls:
-            # Violin bodies are typically symmetric closed paths; fill_between spans x range
-            if ax.lines or len(poly_colls) <= 3:
-                # Check if lines exist or stacked areas (stackplot creates PolyCollections without lines)
+            # Check for rectangular broken_barh / Gantt blocks (5-vertex rectangles)
+            is_broken_barh = all(
+                paths and all(len(p.vertices) == 5 for p in paths)
+                for pc in poly_colls
+                for paths in [pc.get_paths()]
+            )
+            if is_broken_barh and not ax.lines:
+                has_areas = True
+            elif ax.lines or len(poly_colls) <= 3:
                 if len(poly_colls) >= 2 and not ax.lines:
-                    # Could be violinplot OR stackplot; check if x-extents overlap identically (stackplot) vs disjoint x centers (violin)
                     extents = []
                     for pc in poly_colls:
                         paths = pc.get_paths()
                         if paths:
                             v = paths[0].vertices
                             extents.append((float(v[:, 0].min()), float(v[:, 0].max())))
-                    if len(extents) >= 2 and abs(extents[0][0] - extents[1][0]) > 1e-3:
-                        has_violins = True
+                    # Violins occupy disjoint x-slots; KDE / stacked areas share overlapping x-domains
+                    if len(extents) >= 2:
+                        sorted_ext = sorted(extents, key=lambda e: e[0])
+                        disjoint = all(
+                            a[1] <= b[0] + (a[1] - a[0]) * 0.15
+                            for a, b in zip(sorted_ext, sorted_ext[1:])
+                        )
+                        if disjoint:
+                            has_violins = True
+                        else:
+                            has_areas = True
                     else:
                         has_areas = True
                 else:
@@ -546,6 +596,8 @@ class MatplotlibAdapter(BackendAdapter):
             "path_colls": path_colls,
             "line_colls": line_colls,
             "poly_colls": poly_colls,
+            "colormapped_polys": colormapped_polys,
+            "contour_sets": contour_sets,
             "patch_colls": patch_colls,
             "path_patches": path_patches,
             "fancy_arrows": fancy_arrows,
@@ -761,7 +813,7 @@ class MatplotlibAdapter(BackendAdapter):
         for idx, line in enumerate(lines):
             cur_color = line.get_color()
             if _is_default_or_unassigned(cur_color):
-                target_color = series_color(series_offset + styled_count)
+                target_color = _remap_color(cur_color, offset=series_offset, fallback_idx=styled_count)
                 line.set_color(target_color)
             else:
                 target_color = _color_to_hex(cur_color) or TOKENS.purple
@@ -852,24 +904,83 @@ class MatplotlibAdapter(BackendAdapter):
                     p.set_edgecolor(col)
                 poly_idx += 1
 
+    def _style_line_collections(
+        self, ax: Any, info: dict[str, Any], series_offset: int
+    ) -> None:
+        import matplotlib.collections as mcoll
+        import matplotlib.patches as mpatches
+
+        owned_lcs = set()
+        for eb in info["errorbar_containers"]:
+            owned_lcs.update(eb.lines[2])
+        for st in info["stem_containers"]:
+            if st.stemlines is not None:
+                owned_lcs.add(st.stemlines)
+
+        idx = 0
+        for lc in ax.collections:
+            if not isinstance(lc, mcoll.LineCollection) or lc in owned_lcs:
+                continue
+            if lc.get_array() is not None:
+                continue
+            cols = lc.get_colors()
+            if len(cols) == 0 or all(_is_default_or_unassigned(c) for c in cols):
+                # Violin summary bars (cbars/cmins/cmaxes) share the violin's primary color
+                target_idx = series_offset if info["has_violins"] else series_offset + idx
+                lc.set_color(series_color(target_idx))
+                if not info["has_violins"]:
+                    idx += 1
+            lc.set_linewidth(1.8)
+            lc.set_capstyle("round")
+
+        # Style streamplot / vector arrowheads on Cartesian axes
+        for arrow in info["fancy_arrows"]:
+            if isinstance(arrow, mpatches.FancyArrowPatch):
+                if _is_default_or_unassigned(arrow.get_facecolor()) or _is_default_or_unassigned(
+                    arrow.get_edgecolor()
+                ):
+                    col = series_color(series_offset)
+                    arrow.set_facecolor(col)
+                    arrow.set_edgecolor(col)
+
     def _style_area_collections(self, ax: Any, series_offset: int) -> None:
         import matplotlib.collections as mcoll
 
-        poly_colls = [c for c in ax.collections if isinstance(c, mcoll.PolyCollection)]
+        poly_colls = [
+            c
+            for c in ax.collections
+            if isinstance(c, mcoll.PolyCollection) and c.get_array() is None
+        ]
         lines = list(ax.lines)
         for idx, pc in enumerate(poly_colls):
             fcs = pc.get_facecolor()
             default_fc = len(fcs) == 0 or all(_is_default_or_unassigned(fc) for fc in fcs)
+            is_rect_block = all(len(p.vertices) == 5 for p in pc.get_paths()) if pc.get_paths() else False
             if default_fc:
-                if idx < len(lines):
+                if fcs is not None and len(fcs):
+                    base_hex = _remap_color(fcs[0], offset=series_offset, fallback_idx=idx)
+                elif idx < len(lines):
                     base_hex = _color_to_hex(lines[idx].get_color()) or series_color(
                         series_offset + idx
                     )
                 else:
                     base_hex = series_color(series_offset + idx)
-                alpha = TOKENS.area_fill_alpha if lines else 0.78
-                pc.set_facecolor(hex_to_rgba(base_hex, alpha))
-                pc.set_edgecolor("none")
+                # Detect smooth filled density curve (e.g. sns.kdeplot(fill=True) without lines) vs stackplot
+                is_kde_fill = (
+                    not lines
+                    and not is_rect_block
+                    and len(poly_colls) <= 6
+                    and pc.get_edgecolor() is not None
+                    and len(pc.get_edgecolor()) > 0
+                )
+                if is_kde_fill:
+                    pc.set_facecolor(hex_to_rgba(base_hex, 0.22))
+                    pc.set_edgecolor(base_hex)
+                    pc.set_linewidth(2.0)
+                else:
+                    alpha = TOKENS.area_fill_alpha if lines else (0.90 if is_rect_block else 0.78)
+                    pc.set_facecolor(hex_to_rgba(base_hex, alpha))
+                    pc.set_edgecolor(TOKENS.surface if is_rect_block else "none")
             elif pc.get_alpha() is None and lines:
                 pc.set_alpha(TOKENS.area_fill_alpha)
 
@@ -921,7 +1032,8 @@ class MatplotlibAdapter(BackendAdapter):
             fcs = pc.get_facecolor()
             all_default = len(fcs) == 0 or all(_is_default_or_unassigned(fc) for fc in fcs)
             if all_default:
-                color = series_color(series_offset + styled)
+                cur_fc = fcs[0] if len(fcs) else None
+                color = _remap_color(cur_fc, offset=series_offset, fallback_idx=styled)
                 pc.set_facecolor(hex_to_rgba(color, 0.92))
             pc.set_edgecolor("none")
 
@@ -933,6 +1045,7 @@ class MatplotlibAdapter(BackendAdapter):
         return styled
 
     def _style_heatmaps(self, ax: Any, fonts: list[str]) -> int:
+        import matplotlib as mpl
         import matplotlib.collections as mcoll
         import matplotlib.colors as mcolors
 
@@ -943,15 +1056,19 @@ class MatplotlibAdapter(BackendAdapter):
             "satyart_diverging", list(DIVERGING_PALETTE)
         )
 
-        mappables = [
-            c for c in ax.collections if isinstance(c, mcoll.QuadMesh)
-        ] + list(ax.images)
+        mappables = (
+            [c for c in ax.collections if isinstance(c, mcoll.QuadMesh)]
+            + [c for c in ax.collections if isinstance(c, mcoll.PolyCollection) and c.get_array() is not None]
+            + [c for c in ax.collections if has_mro_prefix(c, "matplotlib.contour") and getattr(c, "filled", True)]
+            + list(ax.images)
+        )
 
+        active_default_cmap = mpl.rcParams.get("image.cmap")
         for m in mappables:
             cmap = m.get_cmap()
             cmap_name = getattr(cmap, "name", "")
             is_div = cmap_name in _DIVERGING_CMAPS
-            if cmap_name in _DEFAULT_CMAPS:
+            if cmap_name in _DEFAULT_CMAPS or cmap_name == active_default_cmap:
                 arr = m.get_array()
                 vmin, vmax = m.get_clim()
                 if (
@@ -1004,11 +1121,15 @@ class MatplotlibAdapter(BackendAdapter):
     def _style_violins(self, ax: Any, series_offset: int) -> int:
         import matplotlib.collections as mcoll
 
-        poly_colls = [c for c in ax.collections if isinstance(c, mcoll.PolyCollection)]
+        poly_colls = [
+            c
+            for c in ax.collections
+            if isinstance(c, mcoll.PolyCollection) and c.get_array() is None
+        ]
         for idx, pc in enumerate(poly_colls):
             fcs = pc.get_facecolor()
             if len(fcs) == 0 or all(_is_default_or_unassigned(fc) for fc in fcs):
-                c = series_color(series_offset)
+                c = _remap_color(fcs[0] if len(fcs) else None, offset=series_offset, fallback_idx=idx)
                 pc.set_facecolor(hex_to_rgba(c, 0.25))
                 pc.set_edgecolor(c)
                 pc.set_linewidth(1.8)
@@ -1066,16 +1187,19 @@ class MatplotlibAdapter(BackendAdapter):
         return 1
 
     def _style_geo_collections(self, ax: Any) -> None:
+        import matplotlib as mpl
         import matplotlib.collections as mcoll
         import matplotlib.colors as mcolors
 
         satyart_seq = mcolors.LinearSegmentedColormap.from_list(
             "satyart_purple", list(HEATMAP_PALETTE)
         )
+        active_default_cmap = mpl.rcParams.get("image.cmap")
         for pc in ax.collections:
             if isinstance(pc, mcoll.PatchCollection):
                 if pc.get_array() is not None:
-                    if getattr(pc.get_cmap(), "name", "") in _DEFAULT_CMAPS:
+                    cname = getattr(pc.get_cmap(), "name", "")
+                    if cname in _DEFAULT_CMAPS or cname == active_default_cmap:
                         pc.set_cmap(satyart_seq)
                     pc.set_edgecolor(TOKENS.surface)
                     pc.set_linewidth(0.7)
@@ -1134,15 +1258,15 @@ class MatplotlibAdapter(BackendAdapter):
                 lbl = text.get_text()
                 target_col = label_colors.get(lbl)
                 if target_col is None:
-                    # Fallback: if handle currently carries a default library color, map to signature palette
+                    # Fallback: remap handle's existing default library color cleanly to preserve legend correspondence
                     if isinstance(h, mlines.Line2D) and _is_default_or_unassigned(h.get_color()):
-                        target_col = series_color(series_offset + idx)
+                        target_col = _remap_color(h.get_color(), offset=series_offset, fallback_idx=idx)
                     elif isinstance(h, mpatches.Patch) and _is_default_or_unassigned(h.get_facecolor()):
-                        target_col = series_color(series_offset + idx)
+                        target_col = _remap_color(h.get_facecolor(), offset=series_offset, fallback_idx=idx)
                     elif isinstance(h, mcoll.PathCollection):
                         fcs = h.get_facecolor()
                         if len(fcs) == 0 or all(_is_default_or_unassigned(fc) for fc in fcs):
-                            target_col = series_color(series_offset + idx)
+                            target_col = _remap_color(fcs[0] if len(fcs) else None, offset=series_offset, fallback_idx=idx)
 
                 if target_col is not None:
                     if isinstance(h, mlines.Line2D):
@@ -1165,11 +1289,24 @@ class MatplotlibAdapter(BackendAdapter):
             title.set_fontweight("bold")
 
     def _finalize_layout(self, fig: Any, axes: list[Any]) -> None:
-        # Skip tight_layout if constrained_layout is active or if 3D/polar/multi-grid already laid out tightly
+        # Skip tight_layout if constrained_layout is active, or non-GridSpec manual axes exist (e.g. Missingno, colorbars)
         if fig.get_constrained_layout():
             return
-        if len(axes) <= 4 and not any(getattr(ax, "name", "") == "3d" for ax in axes):
+        all_gridspec = all(
+            getattr(ax, "get_subplotspec", lambda: None)() is not None
+            and getattr(ax, "get_axes_locator", lambda: None)() is None
+            for ax in axes
+        )
+        if (
+            all_gridspec
+            and len(axes) <= 4
+            and not any(getattr(ax, "name", "") == "3d" for ax in axes)
+        ):
+            import warnings
+
             try:
-                fig.tight_layout(pad=1.4)
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore", UserWarning)
+                    fig.tight_layout(pad=1.4)
             except Exception:
                 pass

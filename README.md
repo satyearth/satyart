@@ -68,24 +68,26 @@ chart = satyart.beautify(chart)
 
 ---
 
-## Before & After (Master Reference Gallery)
+## Before & After Visual Galleries
 
-Generated directly with `examples/generate_reference_gallery.py`:
+Generated directly with [examples/generate_reference_gallery.py](examples/generate_reference_gallery.py) and [examples/generate_all_charts_showcase.py](examples/generate_all_charts_showcase.py):
 
-- Before: [`examples/output/before_gallery.png`](examples/output/before_gallery.png)
-- After (`satyart.beautify()`): [`examples/output/after_gallery.png`](examples/output/after_gallery.png)
+- **Master 9 Reference Charts:** [before_gallery.png](examples/output/before_gallery.png) → [after_gallery.png](examples/output/after_gallery.png)
+- **Statistical Charts:** [statistical_before.png](examples/output/statistical_before.png) → [statistical_after.png](examples/output/statistical_after.png)
+- **Relationship & Matrix Charts:** [relationship_matrix_before.png](examples/output/relationship_matrix_before.png) → [relationship_matrix_after.png](examples/output/relationship_matrix_after.png)
+- **Advanced & Combined Charts:** [advanced_combined_before.png](examples/output/advanced_combined_before.png) → [advanced_combined_after.png](examples/output/advanced_combined_after.png)
 
 ---
 
 ## Supported Libraries
 
-| Ecosystem | Libraries |
+| Ecosystem | Verified Libraries |
 |---|---|
-| **Matplotlib Ecosystem** | Matplotlib, Seaborn, Pandas plotting, NetworkX *(verified)*; GeoPandas, Yellowbrick, Missingno *(shared Matplotlib adapter)* |
-| **Interactive** | Plotly, Plotly Express, Altair, Bokeh *(verified)*; PyECharts *(adapter implemented)* |
-| **Additional Ecosystems** | HoloViews, hvPlot *(verified)*; Plotnine, Polars plotting *(adapter implemented)* |
+| **Batch A — Matplotlib Ecosystem** | Matplotlib (`3.11.2`), Seaborn (`0.13.2`), Pandas plotting (`3.1.x`), GeoPandas (`1.2.1`), NetworkX (`3.6.1`/`3.7`), Yellowbrick (`1.5`), Missingno (`0.5.2`) |
+| **Batch B — Interactive** | Plotly (`7.x`), Plotly Express (`7.x`), Altair (`6.3.0`), Bokeh (`3.10.2`), PyECharts (`2.1.0`) |
+| **Batch C — Additional Ecosystems** | Plotnine (`0.15.9`), HoloViews (`1.23.2`), hvPlot (`0.13.0`), Polars plotting (`2.2.0`) |
 
-See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) for exact tested versions, verified chart types, and documented limitations.
+See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) for the complete library-wise and chart-wise compatibility matrix, tested Python environments (`3.12.16` and `3.14.10`), and documented limitations.
 
 ---
 

@@ -48,8 +48,8 @@ Every backend implements `BackendAdapter`:
 - Never alter `x`/`y` coordinates, bar heights/widths (in data units), errorbar caps/intervals, axis scale (`log`/`symlog`), or category ordering.
 
 ## 6. Testing Strategy
-- Unit tests for tokens, detection, exceptions, and idempotency.
-- Integration tests across all installed backends (`matplotlib`, `seaborn`, `pandas`, `networkx`, `plotly`, `altair`, `bokeh`, `holoviews`, `hvplot`).
-- Data integrity tests verifying exact data arrays, tick labels, axis limits/scales, and interactive hover/tool preservation.
-- Visual regression & before/after rendering suite generating PNGs of all 9 master charts + ecosystem charts for comparison against `references/satyart-reference.png`.
-- Local wheel/editable package installation test (`pip install --no-build-isolation --no-deps -e .` or `python -m build`).
+- Unit tests for tokens, palette cycle remapping, detection, lazy imports, exceptions, and idempotency.
+- Integration tests across all 16 visualization ecosystems verified in Python `3.14.10` and isolated Python `3.12.16` (`satyart-py312` with `geopandas`, `yellowbrick`, `missingno`, `pyecharts`, `plotnine`, `polars`).
+- Data integrity tests verifying exact data arrays, hue-to-legend color correspondence, tick labels, axis limits/scales, and interactive hover/tool preservation.
+- Visual regression & before/after rendering suite generating PNGs of the 9 master charts plus statistical, relationship/matrix, and advanced/combined galleries for inspection against `references/DESIGN_SPEC.md` and `references/satyart-reference.png`.
+- Wheel packaging and clean zero-dependency `venv` installation verification (`python -m build --no-isolation --wheel`).

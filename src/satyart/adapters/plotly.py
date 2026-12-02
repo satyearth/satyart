@@ -256,5 +256,39 @@ class PlotlyAdapter(BackendAdapter):
                     updates["marker_color"] = default_col
                 trace.update(**updates)
 
+            elif ttype in ("treemap", "sunburst", "icicle"):
+                trace.update(marker_line_color=TOKENS.surface, marker_line_width=1.5)
+
+            elif ttype in ("funnel", "funnelarea"):
+                marker = getattr(trace, "marker", None)
+                cur_col = getattr(marker, "color", None) if marker else None
+                updates = {"marker_line_color": TOKENS.surface, "marker_line_width": 1.5}
+                if _is_default_plotly_color(cur_col):
+                    updates["marker_color"] = default_col
+                trace.update(**updates)
+
+            elif ttype == "waterfall":
+                trace.update(
+                    increasing_marker_color=TOKENS.teal,
+                    decreasing_marker_color=TOKENS.coral,
+                    totals_marker_color=TOKENS.purple,
+                    connector_line_color=TOKENS.gridline,
+                )
+
+            elif ttype == "sankey":
+                trace.update(
+                    node=dict(
+                        pad=14,
+                        thickness=18,
+                        line=dict(color=TOKENS.surface, width=1.0),
+                    )
+                )
+
+            elif ttype == "indicator":
+                trace.update(
+                    title_font=dict(color=TOKENS.text_secondary, family=web_font_family()),
+                    number_font=dict(color=TOKENS.text_primary, family=web_font_family()),
+                )
+
         _BEAUTIFIED_FIGURES.add(target)
         return target

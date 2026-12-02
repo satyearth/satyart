@@ -65,6 +65,29 @@ def test_seaborn_plots_and_grids() -> None:
     jg = sns.jointplot(data=df, x="x", y="y")
     assert satyart.beautify(jg) is jg
 
+    cg = sns.clustermap(df[["x", "y"]].corr())
+    assert satyart.beautify(cg) is cg
+
+    # Verify hue-to-legend color mapping integrity on reverse-drawn Seaborn ECDF
+    df_ecdf = pd.DataFrame(
+        {
+            "group": ["A"] * 25 + ["B"] * 25,
+            "score": np.concatenate([np.linspace(5, 15, 25), np.linspace(85, 95, 25)]),
+        }
+    )
+    fig_ecdf, ax_ecdf = plt.subplots()
+    sns.ecdfplot(data=df_ecdf, x="score", hue="group", ax=ax_ecdf)
+    satyart.beautify(fig_ecdf)
+    leg = ax_ecdf.get_legend()
+    leg_map = {t.get_text(): h.get_color() for t, h in zip(leg.get_texts(), leg.legend_handles)}
+    assert leg_map == {"A": TOKENS.purple, "B": TOKENS.teal}
+    for line in ax_ecdf.lines:
+        xs = line.get_xdata()[np.isfinite(line.get_xdata())]
+        if xs.mean() < 50:
+            assert line.get_color() == TOKENS.purple
+        else:
+            assert line.get_color() == TOKENS.teal
+
 
 def test_pandas_plotting_single_and_subplots() -> None:
     df = pd.DataFrame(

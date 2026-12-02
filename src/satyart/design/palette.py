@@ -1,34 +1,49 @@
-"""Color palette utilities and default-color detection helpers."""
+"""Color palette utilities, style mapping, and default-color detection helpers."""
 
 from __future__ import annotations
 
 from typing import Sequence
 
-from satyart.design.tokens import TOKENS
-
-SIGNATURE_PALETTE: tuple[str, ...] = (
-    TOKENS.purple,
-    TOKENS.teal,
-    TOKENS.gold,
-    TOKENS.coral,
-    TOKENS.sky_blue,
-    TOKENS.orchid,
-    TOKENS.amber,
-    TOKENS.cerulean,
+from satyart.design.tokens import (
+    NORMAL_TOKENS,
+    PREMIUM_TOKENS,
+    STYLE_TOKENS,
+    resolve_style_tokens,
 )
 
-HEATMAP_PALETTE: tuple[str, ...] = TOKENS.heatmap_stops
-DIVERGING_PALETTE: tuple[str, ...] = TOKENS.diverging_stops
+# Default ('normal') exported palette constants
+SIGNATURE_PALETTE: tuple[str, ...] = NORMAL_TOKENS.series_palette
+NORMAL_PALETTE: tuple[str, ...] = NORMAL_TOKENS.series_palette
+PREMIUM_PALETTE: tuple[str, ...] = PREMIUM_TOKENS.series_palette
+
+HEATMAP_PALETTE: tuple[str, ...] = NORMAL_TOKENS.heatmap_stops
+DIVERGING_PALETTE: tuple[str, ...] = NORMAL_TOKENS.diverging_stops
 
 
-def series_color(index: int) -> str:
-    """Return the signature color for a 0-based series index, cycling safely."""
-    return SIGNATURE_PALETTE[index % len(SIGNATURE_PALETTE)]
+def get_palette(style: str = "normal") -> tuple[str, ...]:
+    """Return the 8-color categorical palette for the given style."""
+    return resolve_style_tokens(style).series_palette
 
 
-def palette_for(count: int) -> list[str]:
-    """Return a list of ``count`` signature colors."""
-    return [series_color(i) for i in range(max(0, count))]
+def heatmap_palette(style: str = "normal") -> tuple[str, ...]:
+    """Return the 5-stop sequential heatmap scale for the given style."""
+    return resolve_style_tokens(style).heatmap_stops
+
+
+def diverging_palette(style: str = "normal") -> tuple[str, ...]:
+    """Return the 3-stop diverging palette for the given style."""
+    return resolve_style_tokens(style).diverging_stops
+
+
+def series_color(index: int, style: str = "normal") -> str:
+    """Return the color for a 0-based series index in ``style``, cycling safely."""
+    pal = get_palette(style)
+    return pal[index % len(pal)]
+
+
+def palette_for(count: int, style: str = "normal") -> list[str]:
+    """Return a list of ``count`` colors for ``style``."""
+    return [series_color(i, style=style) for i in range(max(0, count))]
 
 
 def hex_to_rgb(hex_color: str) -> tuple[int, int, int]:
@@ -66,7 +81,6 @@ def rgba_to_hex(rgba: Sequence[float]) -> str:
 
 
 # Known default cycles across Matplotlib, Seaborn, Plotly, Bokeh, and Vega/Altair.
-# Used to distinguish library defaults (safe to restyle) from explicit user-supplied colors.
 DEFAULT_LIBRARY_HEX_COLORS: frozenset[str] = frozenset(
     {
         # Matplotlib tab10 / v2 cycle
@@ -124,8 +138,16 @@ DEFAULT_LIBRARY_HEX_COLORS: frozenset[str] = frozenset(
     }
 )
 
+_ALL_STYLE_PALETTE_HEXES: frozenset[str] = frozenset(
+    hex_c.upper()
+    for tok in STYLE_TOKENS.values()
+    for hex_c in tok.series_palette
+)
 
-_ORDERED_LIBRARY_CYCLES: tuple[tuple[str, ...], ...] = (
+_ORDERED_CYCLES: tuple[tuple[str, ...], ...] = (
+    # Built-in SatyArt palettes first for exact bijective switching normal <-> premium
+    NORMAL_TOKENS.series_palette,
+    PREMIUM_TOKENS.series_palette,
     # Matplotlib tab10
     (
         "#1F77B4",
@@ -183,24 +205,29 @@ _ORDERED_LIBRARY_CYCLES: tuple[tuple[str, ...], ...] = (
 )
 
 
-def remap_default_library_color(hex_color: str, offset: int = 0) -> str | None:
-    """Map a known default library cycle color to the corresponding SatyArt signature color.
+def remap_default_library_color(
+    hex_color: str,
+    offset: int = 0,
+    style: str = "normal",
+) -> str | None:
+    """Map a default library cycle or another SatyArt style color to ``style``.
 
     Preserves exact category-to-legend correspondence even when a plotting library
-    (such as Seaborn) draws artists in reverse order of legend entries. Returns
-    ``None`` if ``hex_color`` is a custom user-defined color.
+    draws artists in reverse order of legend entries, and preserves series indices
+    when switching between ``normal`` and ``premium``. Returns ``None`` when
+    ``hex_color`` is a user-defined custom color.
     """
     normalized = hex_color.strip().upper()
-    for cycle in _ORDERED_LIBRARY_CYCLES:
+    for cycle in _ORDERED_CYCLES:
         if normalized in cycle:
             idx = cycle.index(normalized)
-            return series_color(idx + offset)
-    if normalized in ("#1F78B4",):  # NetworkX default node color
-        return series_color(offset)
+            return series_color(idx + offset, style=style)
+    if normalized == "#1F78B4":  # NetworkX default node color
+        return series_color(offset, style=style)
     return None
 
 
 def is_default_library_color(hex_color: str) -> bool:
-    """Return True if ``hex_color`` matches a known plotting library default cycle color."""
+    """Return True if ``hex_color`` matches a default library cycle or built-in style color."""
     normalized = hex_color.strip().upper()
-    return normalized in DEFAULT_LIBRARY_HEX_COLORS or normalized in SIGNATURE_PALETTE
+    return normalized in DEFAULT_LIBRARY_HEX_COLORS or normalized in _ALL_STYLE_PALETTE_HEXES

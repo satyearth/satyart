@@ -5,12 +5,15 @@ from __future__ import annotations
 from typing import Any
 
 from satyart.adapters.base import BackendAdapter
-from satyart.design.palette import HEATMAP_PALETTE, SIGNATURE_PALETTE
-from satyart.design.tokens import TOKENS
+from satyart.design.tokens import STYLE_TOKENS, StyleName, resolve_style_tokens
 from satyart.design.typography import web_font_family
 from satyart.styling import BeautifiedRegistry, has_mro_prefix
 
 _BEAUTIFIED_PYECHARTS = BeautifiedRegistry()
+
+_SATYART_HEATMAP_SET = {
+    tuple(c.upper() for c in tok.heatmap_stops) for tok in STYLE_TOKENS.values()
+}
 
 
 def _merge_opts(existing: Any, updates: dict[str, Any]) -> dict[str, Any]:
@@ -53,15 +56,18 @@ class PyEChartsAdapter(BackendAdapter):
             and isinstance(target.options, dict)
         )
 
-    def beautify(self, target: Any) -> Any:
-        if _BEAUTIFIED_PYECHARTS.contains(target):
+    def beautify(self, target: Any, style: StyleName = "normal") -> Any:
+        tokens = resolve_style_tokens(style)
+        if _BEAUTIFIED_PYECHARTS.contains(target, style=tokens.name):
             return target
 
-        opts = target.options
-        opts["backgroundColor"] = TOKENS.surface
-        opts["color"] = list(SIGNATURE_PALETTE)
+        title_font = web_font_family(style=tokens.name, role="title")
+        body_font = web_font_family(style=tokens.name, role="body")
 
-        # Title
+        opts = target.options
+        opts["backgroundColor"] = tokens.surface
+        opts["color"] = list(tokens.series_palette)
+
         titles = opts.get("title")
         if isinstance(titles, list):
             for t in titles:
@@ -71,10 +77,10 @@ class PyEChartsAdapter(BackendAdapter):
                     _merge_opts(
                         _get_field(t, "textStyle"),
                         {
-                            "color": TOKENS.text_primary,
-                            "fontFamily": web_font_family(),
-                            "fontSize": TOKENS.title_size_px,
-                            "fontWeight": 600,
+                            "color": tokens.text_primary,
+                            "fontFamily": title_font,
+                            "fontSize": tokens.title_size_px,
+                            "fontWeight": 600 if tokens.name == "premium" else 700,
                         },
                     ),
                 )
@@ -84,14 +90,14 @@ class PyEChartsAdapter(BackendAdapter):
                     _merge_opts(
                         _get_field(t, "subtextStyle"),
                         {
-                            "color": TOKENS.text_secondary,
-                            "fontFamily": web_font_family(),
-                            "fontSize": TOKENS.subtitle_size_px,
+                            "color": tokens.text_muted,
+                            "fontFamily": body_font,
+                            "fontSize": tokens.subtitle_size_px,
+                            "fontStyle": "italic" if tokens.subtitle_italic else "normal",
                         },
                     ),
                 )
 
-        # Legend
         legends = opts.get("legend")
         if isinstance(legends, list):
             for leg in legends:
@@ -107,22 +113,25 @@ class PyEChartsAdapter(BackendAdapter):
                     _merge_opts(
                         _get_field(leg, "textStyle"),
                         {
-                            "color": TOKENS.text_secondary,
-                            "fontFamily": web_font_family(),
-                            "fontSize": TOKENS.legend_size_px,
+                            "color": tokens.text_secondary,
+                            "fontFamily": body_font,
+                            "fontSize": tokens.legend_size_px,
                         },
                     ),
                 )
 
-        # Axes
         series_list = opts.get("series") if isinstance(opts.get("series"), list) else []
         is_pie_only = bool(series_list) and all(
             _get_field(s, "type") == "pie" for s in series_list
         )
+        y_axes = opts.get("yAxis") if isinstance(opts.get("yAxis"), list) else []
+        is_horiz_bar = any(_get_field(ax, "type") == "category" for ax in y_axes)
+
         if not is_pie_only:
             for axis_key, is_y in (("xAxis", False), ("yAxis", True)):
                 axes = opts.get(axis_key)
                 if isinstance(axes, list):
+                    show_grid = is_y if not is_horiz_bar else (not is_y)
                     for ax in axes:
                         _set_field(ax, "axisLine", {"show": False})
                         _set_field(ax, "axisTick", {"show": False})
@@ -132,9 +141,9 @@ class PyEChartsAdapter(BackendAdapter):
                             _merge_opts(
                                 _get_field(ax, "axisLabel"),
                                 {
-                                    "color": TOKENS.text_secondary,
-                                    "fontFamily": web_font_family(),
-                                    "fontSize": TOKENS.tick_size_px,
+                                    "color": tokens.text_secondary,
+                                    "fontFamily": body_font,
+                                    "fontSize": tokens.tick_size_px,
                                 },
                             ),
                         )
@@ -142,12 +151,17 @@ class PyEChartsAdapter(BackendAdapter):
                             ax,
                             "splitLine",
                             {
-                                "show": is_y,
-                                "lineStyle": {"color": TOKENS.gridline, "width": 1},
+                                "show": show_grid,
+                                "lineStyle": {
+                                    "color": tokens.gridline,
+                                    "width": 1,
+                                    "type": "dotted",
+                                },
                             },
                         )
 
-        # Series styling
+        r = tokens.bar_corner_radius_px
+        bar_radius = [0, r, r, 0] if is_horiz_bar else [r, r, 0, 0]
         for s in series_list:
             stype = _get_field(s, "type")
             if stype == "bar":
@@ -158,7 +172,16 @@ class PyEChartsAdapter(BackendAdapter):
                         "itemStyle",
                         _merge_opts(
                             _get_field(s, "itemStyle"),
-                            {"borderRadius": TOKENS.bar_corner_radius_px},
+                            {"borderRadius": bar_radius},
+                        ),
+                    )
+                else:
+                    _set_field(
+                        s,
+                        "itemStyle",
+                        _merge_opts(
+                            _get_field(s, "itemStyle"),
+                            {"borderRadius": 0},
                         ),
                     )
             elif stype == "line":
@@ -168,7 +191,7 @@ class PyEChartsAdapter(BackendAdapter):
                     _merge_opts(
                         _get_field(s, "lineStyle"),
                         {
-                            "width": TOKENS.line_width_px,
+                            "width": tokens.line_width_px,
                             "cap": "round",
                             "join": "round",
                         },
@@ -187,7 +210,7 @@ class PyEChartsAdapter(BackendAdapter):
                     "itemStyle",
                     _merge_opts(
                         _get_field(s, "itemStyle"),
-                        {"borderColor": TOKENS.surface, "borderWidth": 2.5},
+                        {"borderColor": tokens.surface, "borderWidth": 2.4},
                     ),
                 )
             elif stype == "heatmap":
@@ -197,17 +220,23 @@ class PyEChartsAdapter(BackendAdapter):
                     _merge_opts(
                         _get_field(s, "itemStyle"),
                         {
-                            "borderColor": TOKENS.surface,
+                            "borderColor": tokens.surface,
                             "borderWidth": 2,
-                            "borderRadius": TOKENS.heatmap_cell_radius_px,
+                            "borderRadius": tokens.heatmap_cell_radius_px,
                         },
                     ),
                 )
 
-        # VisualMap for heatmaps
         vm = opts.get("visualMap")
-        if vm is not None and not _get_field(vm, "inRange"):
-            _set_field(vm, "inRange", {"color": list(HEATMAP_PALETTE)})
+        if vm is not None:
+            cur_in = _get_field(vm, "inRange")
+            cur_cols = (
+                tuple(str(c).upper() for c in cur_in.get("color", ()))
+                if isinstance(cur_in, dict)
+                else ()
+            )
+            if not cur_in or cur_cols in _SATYART_HEATMAP_SET:
+                _set_field(vm, "inRange", {"color": list(tokens.heatmap_stops)})
 
-        _BEAUTIFIED_PYECHARTS.add(target)
+        _BEAUTIFIED_PYECHARTS.add(target, style=tokens.name)
         return target

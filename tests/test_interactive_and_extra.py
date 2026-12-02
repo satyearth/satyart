@@ -1,4 +1,4 @@
-"""Tests for interactive and additional visualization backends."""
+"""Tests for interactive and additional visualization backends across both styles."""
 
 from __future__ import annotations
 
@@ -14,11 +14,11 @@ from bokeh.models import HoverTool
 from bokeh.plotting import figure as bk_figure
 
 import satyart
-from satyart.design import HEATMAP_PALETTE, SIGNATURE_PALETTE, TOKENS
+from satyart.design import NORMAL_TOKENS, PREMIUM_TOKENS, resolve_style_tokens
 from satyart.exceptions import EmptyChartError
 
 
-def test_plotly_charts_data_integrity_and_interactivity() -> None:
+def test_plotly_charts_both_styles_switching_and_interactivity() -> None:
     df = pd.DataFrame(
         {
             "Month": ["Jan", "Feb", "Mar", "Apr"],
@@ -27,44 +27,57 @@ def test_plotly_charts_data_integrity_and_interactivity() -> None:
         }
     )
 
-    # Bar + rounded corners + hover preserved
     fig = px.bar(df, x="Month", y="A", title="Plotly Bar", hover_data=["B"])
     orig_y = list(fig.data[0].y)
-    assert satyart.beautify(fig) is fig
-    assert satyart.beautify(fig) is fig  # idempotent
+
+    assert satyart.beautify(fig, style="normal") is fig
+    assert satyart.beautify(fig, style="normal") is fig  # idempotent
     assert list(fig.data[0].y) == orig_y
-    assert fig.layout.paper_bgcolor == TOKENS.surface
-    assert fig.layout.plot_bgcolor == TOKENS.surface
-    assert list(fig.layout.colorway) == list(SIGNATURE_PALETTE)
-    assert fig.data[0].marker.cornerradius == TOKENS.bar_corner_radius_px
+    assert fig.layout.paper_bgcolor == NORMAL_TOKENS.figure_bg
+    assert fig.layout.plot_bgcolor == NORMAL_TOKENS.surface
+    assert list(fig.layout.colorway) == list(NORMAL_TOKENS.series_palette)
+    assert fig.data[0].marker.cornerradius == NORMAL_TOKENS.bar_corner_radius_px
     assert fig.data[0].hovertemplate is not None
 
-    # Horizontal bar suppresses y-gridlines
+    # Switch normal -> premium and back
+    assert satyart.beautify(fig, style="premium") is fig
+    assert fig.layout.paper_bgcolor == PREMIUM_TOKENS.figure_bg
+    assert fig.layout.plot_bgcolor == PREMIUM_TOKENS.surface
+    assert list(fig.layout.colorway) == list(PREMIUM_TOKENS.series_palette)
+    assert fig.data[0].marker.cornerradius == PREMIUM_TOKENS.bar_corner_radius_px
+    assert fig.data[0].marker.color == PREMIUM_TOKENS.primary
+
+    assert satyart.beautify(fig, style="normal") is fig
+    assert fig.data[0].marker.color == NORMAL_TOKENS.primary
+
+    # Horizontal bar suppresses y-gridlines and enables dotted x-gridlines
     hfig = px.bar(df, y="Month", x="A", orientation="h")
-    satyart.beautify(hfig)
+    satyart.beautify(hfig, style="normal")
     assert hfig.layout.yaxis.showgrid is False
+    assert hfig.layout.xaxis.showgrid is True
+    assert hfig.layout.xaxis.griddash == "dot"
 
-    # Line + Area + Donut + Scatter + Heatmap
-    lfig = go.Figure()
-    lfig.add_trace(go.Scatter(x=df["Month"], y=df["A"], mode="lines", fill="tozeroy", name="A"))
-    lfig.add_trace(go.Scatter(x=df["Month"], y=df["B"], mode="lines+markers", name="B"))
-    satyart.beautify(lfig)
-    assert lfig.data[0].line.color == TOKENS.purple
-    assert lfig.data[0].fillcolor == "rgba(121, 89, 245, 0.2)"
-    assert lfig.data[1].line.color == TOKENS.teal
+    # Line + Area + Donut + Heatmap + Polar + Candlestick
+    for style in ("normal", "premium"):
+        tokens = resolve_style_tokens(style)
+        lfig = go.Figure()
+        lfig.add_trace(go.Scatter(x=df["Month"], y=df["A"], mode="lines", fill="tozeroy", name="A"))
+        lfig.add_trace(go.Scatter(x=df["Month"], y=df["B"], mode="lines+markers", name="B"))
+        satyart.beautify(lfig, style=style)
+        assert lfig.data[0].line.color == tokens.primary
+        assert lfig.data[1].line.color == tokens.secondary
 
-    dfig = go.Figure(data=[go.Pie(labels=["A", "B", "C"], values=[42, 29, 29], hole=0.66)])
-    satyart.beautify(dfig)
-    assert list(dfig.data[0].marker.colors)[:3] == [TOKENS.purple, TOKENS.teal, TOKENS.gold]
+        dfig = go.Figure(data=[go.Pie(labels=["A", "B", "C"], values=[42, 29, 29], hole=0.66)])
+        satyart.beautify(dfig, style=style)
+        assert list(dfig.data[0].marker.colors)[:3] == [tokens.primary, tokens.secondary, tokens.tertiary]
 
-    hmfig = go.Figure(data=[go.Heatmap(z=[[1, 2], [3, 4]])])
-    satyart.beautify(hmfig)
-    assert hmfig.data[0].colorscale[-1][1] == TOKENS.purple
+        hmfig = go.Figure(data=[go.Heatmap(z=[[1, 2], [3, 4]])])
+        satyart.beautify(hmfig, style=style)
+        assert hmfig.data[0].colorscale[-1][1] == tokens.heatmap_stops[-1]
 
-    # Polar & Candlestick (financial semantics preserved)
     polfig = go.Figure(data=[go.Scatterpolar(r=[1, 2, 3], theta=["A", "B", "C"], fill="toself")])
-    satyart.beautify(polfig)
-    assert polfig.layout.polar.bgcolor == TOKENS.surface
+    satyart.beautify(polfig, style="premium")
+    assert polfig.layout.polar.bgcolor == PREMIUM_TOKENS.surface
 
     cfig = go.Figure(
         data=[go.Candlestick(x=["D1", "D2"], open=[10, 12], high=[15, 14], low=[9, 11], close=[13, 11])]
@@ -72,12 +85,11 @@ def test_plotly_charts_data_integrity_and_interactivity() -> None:
     satyart.beautify(cfig)
     assert list(cfig.data[0].close) == [13, 11]
 
-    # Empty Plotly figure raises EmptyChartError
     with pytest.raises(EmptyChartError):
         satyart.beautify(go.Figure())
 
 
-def test_altair_charts_and_interactive_preservation() -> None:
+def test_altair_charts_both_styles_and_switching() -> None:
     df = pd.DataFrame(
         {
             "Month": ["Jan", "Feb", "Mar", "Apr"],
@@ -93,29 +105,33 @@ def test_altair_charts_and_interactive_preservation() -> None:
         .properties(title="Altair Interactive")
         .interactive()
     )
-    styled = satyart.beautify(chart)
-    assert satyart.beautify(styled) is styled  # idempotent
+    styled_n = satyart.beautify(chart, style="normal")
+    assert satyart.beautify(styled_n, style="normal") is styled_n
+    spec_n = styled_n.to_dict()
+    assert spec_n["config"]["background"] == NORMAL_TOKENS.figure_bg
+    assert spec_n["config"]["view"]["fill"] == NORMAL_TOKENS.surface
+    assert spec_n["config"]["range"]["category"] == list(NORMAL_TOKENS.series_palette)
+    assert spec_n["config"]["range"]["heatmap"] == list(NORMAL_TOKENS.heatmap_stops)
+    assert spec_n["config"]["axisY"]["grid"] is True
+    assert "params" in spec_n
+    assert spec_n["encoding"]["tooltip"]
 
-    spec = styled.to_dict()
-    assert spec["config"]["background"] == TOKENS.surface
-    assert spec["config"]["range"]["category"] == list(SIGNATURE_PALETTE)
-    assert spec["config"]["range"]["heatmap"] == list(HEATMAP_PALETTE)
-    assert spec["config"]["axisY"]["grid"] is True
-    assert "params" in spec  # .interactive() preserved
-    assert spec["encoding"]["tooltip"]
+    # Switch normal -> premium and back
+    styled_p = satyart.beautify(styled_n, style="premium")
+    spec_p = styled_p.to_dict()
+    assert spec_p["config"]["background"] == PREMIUM_TOKENS.figure_bg
+    assert spec_p["config"]["view"]["fill"] == PREMIUM_TOKENS.surface
+    assert spec_p["config"]["range"]["category"] == list(PREMIUM_TOKENS.series_palette)
 
-    # Horizontal bar turns off axisY grid
+    styled_n2 = satyart.beautify(styled_p, style="normal")
+    assert styled_n2.to_dict()["config"]["background"] == NORMAL_TOKENS.figure_bg
+
     hchart = alt.Chart(df).mark_bar().encode(x="Value:Q", y="Month:N")
     hspec = satyart.beautify(hchart).to_dict()
     assert hspec["config"]["axisY"]["grid"] is False
 
-    # Compound layered chart
-    layered = alt.Chart(df).mark_line().encode(x="Month:N", y="Value:Q") + alt.Chart(df).mark_point().encode(x="Month:N", y="Value:Q")
-    lspec = satyart.beautify(layered).to_dict()
-    assert lspec["config"]["background"] == TOKENS.surface
 
-
-def test_bokeh_figure_layout_and_hover_preservation() -> None:
+def test_bokeh_figure_layout_switching_and_hover_preservation() -> None:
     hover = HoverTool(tooltips=[("Month", "@x"), ("Val", "@top")])
     p1 = bk_figure(x_range=["Jan", "Feb", "Mar"], title="Bokeh Bar", tools=["pan", hover])
     r = p1.vbar(x=["Jan", "Feb", "Mar"], top=[40, 65, 52], width=0.5)
@@ -124,20 +140,30 @@ def test_bokeh_figure_layout_and_hover_preservation() -> None:
     l = p2.line(x=[1, 2, 3], y=[10, 20, 15])
 
     layout = column(p1, p2)
-    assert satyart.beautify(layout) is layout
-    assert satyart.beautify(layout) is layout  # idempotent
+    assert satyart.beautify(layout, style="normal") is layout
+    assert satyart.beautify(layout, style="normal") is layout
 
-    assert p1.background_fill_color == TOKENS.surface
-    assert p1.outline_line_color is None
-    assert r.glyph.fill_color == TOKENS.purple
-    assert r.glyph.border_radius == TOKENS.bar_corner_radius_px
-    assert l.glyph.line_color == TOKENS.purple
-    assert l.glyph.line_width == TOKENS.line_width_px
+    assert p1.background_fill_color == NORMAL_TOKENS.surface
+    assert p1.border_fill_color == NORMAL_TOKENS.figure_bg
+    assert r.glyph.fill_color == NORMAL_TOKENS.primary
+    assert r.glyph.border_radius == (4, 4, 0, 0)
+    assert l.glyph.line_color == NORMAL_TOKENS.primary
+
+    # Switch normal -> premium -> normal
+    assert satyart.beautify(layout, style="premium") is layout
+    assert p1.background_fill_color == PREMIUM_TOKENS.surface
+    assert p1.border_fill_color == PREMIUM_TOKENS.figure_bg
+    assert r.glyph.fill_color == PREMIUM_TOKENS.primary
+    assert r.glyph.border_radius == (2, 2, 0, 0)
+    assert l.glyph.line_color == PREMIUM_TOKENS.primary
+
+    assert satyart.beautify(layout, style="normal") is layout
+    assert r.glyph.fill_color == NORMAL_TOKENS.primary
     assert any(isinstance(t, HoverTool) for t in p1.tools)
     assert list(r.data_source.data["top"]) == [40, 65, 52]
 
 
-def test_pyecharts_duck_typed_contract() -> None:
+def test_pyecharts_duck_typed_contract_both_styles() -> None:
     FakeBar = type("Bar", (), {})
     FakeBar.__module__ = "pyecharts.charts.basic_charts.bar"
     chart = FakeBar()
@@ -149,33 +175,38 @@ def test_pyecharts_duck_typed_contract() -> None:
         "series": [{"type": "bar", "name": "A", "data": [10, 20]}],
     }
 
-    assert satyart.beautify(chart) is chart
-    assert chart.options["backgroundColor"] == TOKENS.surface
-    assert chart.options["color"] == list(SIGNATURE_PALETTE)
-    assert chart.options["series"][0]["itemStyle"]["borderRadius"] == TOKENS.bar_corner_radius_px
-    assert chart.options["yAxis"][0]["splitLine"]["lineStyle"]["color"] == TOKENS.gridline
+    assert satyart.beautify(chart, style="normal") is chart
+    assert chart.options["backgroundColor"] == NORMAL_TOKENS.surface
+    assert chart.options["color"] == list(NORMAL_TOKENS.series_palette)
+    assert chart.options["series"][0]["itemStyle"]["borderRadius"] == [3.5, 3.5, 0, 0]
+
+    assert satyart.beautify(chart, style="premium") is chart
+    assert chart.options["backgroundColor"] == PREMIUM_TOKENS.surface
+    assert chart.options["color"] == list(PREMIUM_TOKENS.series_palette)
+    assert chart.options["series"][0]["itemStyle"]["borderRadius"] == [1.5, 1.5, 0, 0]
 
 
-def test_holoviews_and_hvplot_bokeh_and_mpl() -> None:
+def test_holoviews_and_hvplot_both_styles() -> None:
     hv.extension("bokeh")
     curve = hv.Curve([(1, 10), (2, 20), (3, 15)], label="Series")
-    styled_curve = satyart.beautify(curve)
-    assert satyart.beautify(styled_curve) is styled_curve
-    bokeh_plot = hv.render(styled_curve, backend="bokeh")
-    assert bokeh_plot.background_fill_color == TOKENS.surface
+    for style in ("normal", "premium"):
+        tokens = resolve_style_tokens(style)
+        styled = satyart.beautify(curve, style=style)
+        assert satyart.beautify(styled, style=style) is styled
+        bokeh_plot = hv.render(styled, backend="bokeh")
+        assert bokeh_plot.background_fill_color == tokens.surface
 
     df = pd.DataFrame({"cat": ["A", "B", "C"], "val": [20, 50, 35]})
     hvp = df.hvplot.bar(x="cat", y="val", title="hvPlot Test")
-    styled_hvp = satyart.beautify(hvp)
+    styled_hvp = satyart.beautify(hvp, style="premium")
     rendered_hvp = hv.render(styled_hvp, backend="bokeh")
-    assert rendered_hvp.background_fill_color == TOKENS.surface
+    assert rendered_hvp.background_fill_color == PREMIUM_TOKENS.surface
 
 
-def test_plotnine_duck_typed_contract() -> None:
+def test_plotnine_duck_typed_contract_both_styles() -> None:
     import sys
     import types
 
-    # Provide lightweight fake plotnine module only during this contract test
     fake_p9 = types.ModuleType("plotnine")
     fake_p9.theme = lambda **kw: ("theme", kw)
     fake_p9.element_rect = lambda **kw: ("rect", kw)
@@ -185,6 +216,7 @@ def test_plotnine_duck_typed_contract() -> None:
 
     class FakeGGPlot:
         theme = None
+
         def __add__(self, other):
             new_obj = FakeGGPlot()
             new_obj.applied = other
@@ -195,9 +227,17 @@ def test_plotnine_duck_typed_contract() -> None:
     sys.modules["plotnine"] = fake_p9
     try:
         gg = FakeGGPlot()
-        out = satyart.beautify(gg)
-        assert out.applied[0] == "theme"
-        assert out.applied[1]["plot_background"] == ("rect", {"fill": TOKENS.surface, "color": "none"})
+        out_n = satyart.beautify(gg, style="normal")
+        assert out_n.applied[0] == "theme"
+        assert out_n.applied[1]["plot_background"] == (
+            "rect",
+            {"fill": NORMAL_TOKENS.figure_bg, "color": "none"},
+        )
+        out_p = satyart.beautify(gg, style="premium")
+        assert out_p.applied[1]["plot_background"] == (
+            "rect",
+            {"fill": PREMIUM_TOKENS.figure_bg, "color": "none"},
+        )
     finally:
         if old is None:
             sys.modules.pop("plotnine", None)

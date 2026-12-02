@@ -1,4 +1,4 @@
-"""Tests for Matplotlib ecosystem libraries (Seaborn, Pandas, NetworkX, optional adapters)."""
+"""Tests for Matplotlib ecosystem libraries across both styles."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ import pytest
 import seaborn as sns
 
 import satyart
-from satyart.design import TOKENS
+from satyart.design import NORMAL_TOKENS, PREMIUM_TOKENS, resolve_style_tokens
 from satyart.design.palette import rgba_to_hex
 
 
@@ -23,7 +23,9 @@ def _cleanup_figures():
     plt.close("all")
 
 
-def test_seaborn_plots_and_grids() -> None:
+@pytest.mark.parametrize("style", ["normal", "premium"])
+def test_seaborn_plots_and_grids(style: str) -> None:
+    tokens = resolve_style_tokens(style)
     df = pd.DataFrame(
         {
             "category": ["A", "B", "C", "A", "B", "C"] * 4,
@@ -33,7 +35,6 @@ def test_seaborn_plots_and_grids() -> None:
         }
     )
 
-    # Barplot, Boxplot, Violinplot, KDE, ECDF, Histplot
     for fn in (
         lambda ax: sns.barplot(data=df, x="category", y="y", ax=ax),
         lambda ax: sns.boxplot(data=df, x="category", y="y", ax=ax),
@@ -44,31 +45,32 @@ def test_seaborn_plots_and_grids() -> None:
     ):
         fig, ax = plt.subplots()
         fn(ax)
-        assert satyart.beautify(fig) is fig
-        assert rgba_to_hex(fig.patch.get_facecolor()) == TOKENS.surface
+        assert satyart.beautify(fig, style=style) is fig
+        assert rgba_to_hex(fig.patch.get_facecolor()) == tokens.figure_bg
+        assert rgba_to_hex(ax.patch.get_facecolor()) == tokens.surface
 
-    # Heatmap with annotations
     fig, ax = plt.subplots()
-    corr = df[["x", "y"]].corr()
-    sns.heatmap(corr, annot=True, ax=ax)
-    satyart.beautify(fig)
-    assert len(ax.texts) == 4
+    rng = np.random.default_rng(7)
+    corr = pd.DataFrame(rng.normal(size=(30, 3)), columns=["A", "B", "C"]).corr()
+    sns.heatmap(corr, annot=True, cmap="coolwarm", center=0, ax=ax)
+    satyart.beautify(fig, style=style)
+    assert len(ax.texts) == 9
+    assert ax.collections[0].get_cmap().name == f"satyart_{style}_diverging"
 
-    # FacetGrid, PairGrid, JointGrid
     fg = sns.FacetGrid(df, col="group")
     fg.map_dataframe(sns.scatterplot, x="x", y="y")
-    assert satyart.beautify(fg) is fg
+    assert satyart.beautify(fg, style=style) is fg
 
     pg = sns.pairplot(df[["x", "y", "group"]], hue="group")
-    assert satyart.beautify(pg) is pg
+    assert satyart.beautify(pg, style=style) is pg
 
     jg = sns.jointplot(data=df, x="x", y="y")
-    assert satyart.beautify(jg) is jg
+    assert satyart.beautify(jg, style=style) is jg
 
     cg = sns.clustermap(df[["x", "y"]].corr())
-    assert satyart.beautify(cg) is cg
+    assert satyart.beautify(cg, style=style) is cg
 
-    # Verify hue-to-legend color mapping integrity on reverse-drawn Seaborn ECDF
+    # Hue-to-legend color correspondence on reverse-drawn ECDF
     df_ecdf = pd.DataFrame(
         {
             "group": ["A"] * 25 + ["B"] * 25,
@@ -77,51 +79,57 @@ def test_seaborn_plots_and_grids() -> None:
     )
     fig_ecdf, ax_ecdf = plt.subplots()
     sns.ecdfplot(data=df_ecdf, x="score", hue="group", ax=ax_ecdf)
-    satyart.beautify(fig_ecdf)
+    satyart.beautify(fig_ecdf, style=style)
     leg = ax_ecdf.get_legend()
     leg_map = {t.get_text(): h.get_color() for t, h in zip(leg.get_texts(), leg.legend_handles)}
-    assert leg_map == {"A": TOKENS.purple, "B": TOKENS.teal}
+    assert leg_map == {"A": tokens.primary, "B": tokens.secondary}
     for line in ax_ecdf.lines:
+        if getattr(line, "_satyart_added", False):
+            continue
         xs = line.get_xdata()[np.isfinite(line.get_xdata())]
         if xs.mean() < 50:
-            assert line.get_color() == TOKENS.purple
+            assert line.get_color() == tokens.primary
         else:
-            assert line.get_color() == TOKENS.teal
+            assert line.get_color() == tokens.secondary
 
 
-def test_pandas_plotting_single_and_subplots() -> None:
+def test_pandas_plotting_and_style_switch() -> None:
     df = pd.DataFrame(
         {"Sales": [20, 35, 50, 42], "Profit": [8, 15, 22, 18]},
         index=["Q1", "Q2", "Q3", "Q4"],
     )
 
     ax = df.plot(kind="bar", title="Quarterly Performance")
-    assert satyart.beautify(ax) is ax
-    assert rgba_to_hex(ax.containers[0].patches[0].get_facecolor()) == TOKENS.purple
-    assert rgba_to_hex(ax.containers[1].patches[0].get_facecolor()) == TOKENS.teal
+    assert satyart.beautify(ax, style="normal") is ax
+    assert rgba_to_hex(ax.containers[0].patches[0].get_facecolor()) == NORMAL_TOKENS.primary
+    assert rgba_to_hex(ax.containers[1].patches[0].get_facecolor()) == NORMAL_TOKENS.secondary
+
+    satyart.beautify(ax, style="premium")
+    assert rgba_to_hex(ax.containers[0].patches[0].get_facecolor()) == PREMIUM_TOKENS.primary
+    assert rgba_to_hex(ax.containers[1].patches[0].get_facecolor()) == PREMIUM_TOKENS.secondary
 
     axes = df.plot(subplots=True)
-    assert satyart.beautify(axes) is axes
-    assert all(rgba_to_hex(a.get_facecolor()) == TOKENS.surface for a in axes)
+    assert satyart.beautify(axes, style="premium") is axes
+    assert all(rgba_to_hex(a.get_facecolor()) == PREMIUM_TOKENS.surface for a in axes)
 
     ax_area = df.plot.area()
     assert satyart.beautify(ax_area) is ax_area
 
 
-def test_networkx_graph_beautification() -> None:
-    _fig, ax = plt.subplots()
-    G = nx.balanced_tree(2, 3)
-    pos = nx.spring_layout(G, seed=7)
-    nx.draw(G, pos=pos, ax=ax, with_labels=True)
-    assert satyart.beautify(ax) is ax
-    assert not ax.axison
-    # Node scatter faces should adopt SatyArt purple
-    node_coll = next(c for c in ax.collections if hasattr(c, "get_offsets"))
-    assert rgba_to_hex(node_coll.get_facecolor()[0]) == TOKENS.purple
+def test_networkx_graph_both_styles() -> None:
+    for style in ("normal", "premium"):
+        tokens = resolve_style_tokens(style)
+        _fig, ax = plt.subplots()
+        g = nx.balanced_tree(2, 3)
+        pos = nx.spring_layout(g, seed=7)
+        nx.draw(g, pos=pos, ax=ax, with_labels=True)
+        assert satyart.beautify(ax, style=style) is ax
+        assert not ax.axison
+        node_coll = next(c for c in ax.collections if hasattr(c, "get_offsets"))
+        assert rgba_to_hex(node_coll.get_facecolor()[0]) == tokens.primary
 
 
 def test_duck_typed_yellowbrick_visualizer_contract() -> None:
-    # Contract test verifying Yellowbrick MRO + .fig handling without requiring yellowbrick installed
     fig, ax = plt.subplots()
     ax.bar(["Class 0", "Class 1"], [0.85, 0.91])
 
@@ -131,5 +139,7 @@ def test_duck_typed_yellowbrick_visualizer_contract() -> None:
     viz.fig = fig
     viz.ax = ax
 
-    assert satyart.beautify(viz) is viz
-    assert rgba_to_hex(ax.patches[0].get_facecolor()) == TOKENS.purple
+    assert satyart.beautify(viz, style="normal") is viz
+    assert rgba_to_hex(ax.patches[0].get_facecolor()) == NORMAL_TOKENS.primary
+    assert satyart.beautify(viz, style="premium") is viz
+    assert rgba_to_hex(ax.patches[0].get_facecolor()) == PREMIUM_TOKENS.primary

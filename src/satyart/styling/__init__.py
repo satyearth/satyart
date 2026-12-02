@@ -24,20 +24,31 @@ def has_mro_prefix(obj: Any, prefix: str) -> bool:
 
 
 class BeautifiedRegistry:
-    """Identity-based weak registry for idempotency on unhashable/schema-strict objects."""
+    """Identity-based weak registry tracking the last applied SatyArt style per object."""
 
     def __init__(self) -> None:
-        self._ids: set[int] = set()
+        self._styles: dict[int, str] = {}
 
-    def contains(self, obj: Any) -> bool:
-        return id(obj) in self._ids
+    def contains(self, obj: Any, style: str | None = None) -> bool:
+        """Return True if ``obj`` was beautified (and matches ``style`` when provided)."""
+        recorded = self._styles.get(id(obj))
+        if recorded is None:
+            return False
+        if style is None:
+            return True
+        return recorded == style
 
-    def add(self, obj: Any) -> None:
+    def get_style(self, obj: Any) -> str | None:
+        """Return the last style applied to ``obj``, or ``None`` if untracked."""
+        return self._styles.get(id(obj))
+
+    def add(self, obj: Any, style: str = "normal") -> None:
+        """Record ``style`` for ``obj`` and automatically remove entry on GC."""
         oid = id(obj)
-        if oid in self._ids:
-            return
-        self._ids.add(oid)
-        try:
-            weakref.finalize(obj, self._ids.discard, oid)
-        except TypeError:
-            pass
+        already = oid in self._styles
+        self._styles[oid] = style
+        if not already:
+            try:
+                weakref.finalize(obj, self._styles.pop, oid, None)
+            except TypeError:
+                pass

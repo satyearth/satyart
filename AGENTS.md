@@ -2,42 +2,46 @@
 
 ## Project Identity
 - **Package:** `satyart` (`0.1.0`) — *"One Line. Beautiful Charts."*
-- **Mission:** Universal Python chart beautification library transforming existing charts across Python plotting ecosystems into one consistent signature visual style without altering underlying data or analytical meaning.
+- **Mission:** Universal Python chart beautification library transforming existing charts across Python plotting ecosystems into consistent, cohesive standalone charts without altering underlying data or analytical meaning.
 - **Public API (Strict):**
-  - `satyart.beautify(target=None)` — currently implemented.
+  - `satyart.beautify(target=None, style="normal")` — implemented (`"normal"` default; `"premium"` free built-in alternative).
   - `satyart.export(...)` — **DO NOT implement yet** (future milestone).
   - Always use `import satyart` (no aliases) in documentation, examples, and tests.
-  - No multiple themes, theme selectors, global telemetry, cloud calls, or external APIs.
+  - Strictly two built-in styles (`"normal"` and `"premium"`). Both are completely free. Do not expose additional styles (`signature`, `editorial`, etc.), custom theme builders, subscriptions, telemetry, cloud calls, or runtime font downloads.
 
 ## Master Design Source of Truth
-- Always follow [references/DESIGN_SPEC.md](references/DESIGN_SPEC.md), extracted from `references/satyart-reference.svg` and `references/satyart-reference.png`.
-- Core palette: `#7959F5` (Purple), `#19BFAE` (Teal), `#E9B92F` (Gold), `#F77E70` (Coral).
-- Surfaces: `#FFFFFF` chart surface, `#E5E7EF` subtle horizontal gridlines, `#202438` primary text, `#596174` secondary text.
+- Follow [references/DESIGN_SPEC.md](references/DESIGN_SPEC.md), backed by:
+  - **`normal` (default — Botanical Terracotta):** [references/design-exploration-v2/direction_3_botanical_terracotta.png](references/design-exploration-v2/direction_3_botanical_terracotta.png)
+    - Ground/Surface `#FAF8F4`, Burnt Terracotta `#C85032`, Forest Pine `#1F6E58`, Honey Saffron `#D99B26`, Aubergine `#5C4D7D`, `DM Sans` typography, subtle dotted gridlines `#E6E0D6`, baseline `#8C8478`.
+  - **`premium` (free — Premium Editorial):** [references/design-exploration/direction_2_premium_editorial.png](references/design-exploration/direction_2_premium_editorial.png)
+    - Paper Ground `#F5F3ED`, Plate Surface `#FFFEFB`, Indigo `#3C3499`, Teal `#0E8B7A`, Gold `#C88919`, Coral `#CC5547`, `Lora` serif titles + `Inter` sans body, `#181A20` top accent rule, subtle dotted gridlines `#EAE6DC`, baseline `#8E897C`.
 
 ## Architecture Rules
 - **Source Layout (`src/`):**
-  - `src/satyart/core.py` — `beautify()` public entry point and orchestration pipeline.
+  - `src/satyart/core.py` — `beautify(target=None, style="normal")` public entry point.
   - `src/satyart/detection.py` — safe backend & chart target detection (no blind object scanning).
-  - `src/satyart/exceptions.py` — clear, actionable exception hierarchy (`SatyArtError`, `NoActiveChartError`, `UnsupportedChartError`, etc.).
-  - `src/satyart/design/` — `tokens.py`, `palette.py`, `typography.py`.
-  - `src/satyart/adapters/` — `base.py` + backend-specific adapters (`matplotlib.py`, `plotly.py`, `altair.py`, `bokeh.py`, `pyecharts.py`, `holoviews.py`, `plotnine.py`).
-  - `src/satyart/styling/` — shared chart-classification and color-mapping helpers.
+  - `src/satyart/exceptions.py` — actionable exceptions (`SatyArtError`, `NoActiveChartError`, `EmptyChartError`, `UnsupportedChartError`, `BackendUnavailableError`, `InvalidStyleError`).
+  - `src/satyart/design/` — centralized dual-style definitions in `tokens.py`, `palette.py`, `typography.py`.
+  - `src/satyart/fonts/` — bundled OFL-1.1 static `.ttf` fonts (`DM Sans`, `Lora`, `Inter`) + license files.
+  - `src/satyart/adapters/` — shared `BackendAdapter` interface + `matplotlib.py`, `plotly.py`, `altair.py`, `bokeh.py`, `pyecharts.py`, `holoviews.py`, `plotnine.py`.
+  - `src/satyart/styling/` — shared chart-classification helpers and `BeautifiedRegistry` style tracking.
 - **Lazy Imports & Optional Dependencies:**
   - Core package requires **zero** heavy plotting dependencies at import time (pure Python + `typing`).
-  - All visualization backends are imported lazily inside detection/adapters when needed.
-- **Idempotency:**
-  - Repeated calls to `satyart.beautify(fig)` MUST be idempotent: tag beautified objects (e.g., `_satyart_beautified`) and never progressively shrink padding, duplicate elements, or distort geometry/colors.
+  - All visualization backends and Matplotlib bundled font registrations run lazily inside adapters when needed.
+- **Idempotency & Bidirectional Style Switching:**
+  - Repeated `satyart.beautify(fig, style=...)` calls MUST be idempotent.
+  - Switching `normal -> premium` and `premium -> normal` cleanly updates colors, typography, rules, and helper artists without duplicating labels, lines, tracks, or legends.
 - **Data Integrity:**
-  - Never alter data arrays, bar heights, line coordinates, scatter points, heatmap values, category ordering, error bars, axis scales (e.g. log), or explicit semantic user colors (like positive/negative encodings or explicit colormaps when semantically bound unless default styling applies).
+  - Never alter data arrays, bar heights, line coordinates, scatter points, heatmap values, category ordering, error bars, axis scales (e.g. log), or semantic user colors. Never fabricate subtitles, units, statistics, or artificial gauge tracks on unbounded scales.
 
 ## Development & Verification Workflow
 1. Check `docs/PROGRESS.md` and `docs/BLUEPRINT.md` before modifying code.
 2. Run `pytest` after every milestone (`python -m pytest`).
 3. Never claim compatibility for any library or chart type without verified tests or explicit inspection of limitations documented in `docs/COMPATIBILITY.md`.
-4. Update `docs/PROGRESS.md`, `docs/COMPATIBILITY.md`, `docs/BLUEPRINT.md`, and `AGENTS.md` whenever milestones, tests, or supported backends change.
+4. Update `docs/PROGRESS.md`, `docs/COMPATIBILITY.md`, `docs/BLUEPRINT.md`, `references/DESIGN_SPEC.md`, `README.md`, and `AGENTS.md` whenever milestones, tests, or supported backends change.
 
 ## Git & Security Workflow
 - **Branch:** Work directly on `main` (`origin`: `https://github.com/satyearth/satyart.git`). Do not create unnecessary branches or pull requests.
 - **Safety:** Never force-push (`git push --force` is forbidden). Never publish to PyPI unless explicitly instructed.
-- **Pre-Push Security Check:** Before every push, verify `git status` and scan staged files to ensure zero credentials, `.env` files, API keys, private keys, virtual environments, caches, or build artifacts (`dist/`, `build/`, `*.egg-info/`) are included.
+- **Pre-Push Security Check:** Verify `git status` and scan tracked files to ensure zero credentials, `.env` files, personal secrets, machine paths, virtual environments, caches, or build artifacts (`dist/`, `build/`, `*.egg-info/`) are included.
 - **Repository Visibility:** Keep the repository private.

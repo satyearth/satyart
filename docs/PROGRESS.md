@@ -1,20 +1,22 @@
 # SatyArt Development Progress
 
 ## Current Status
-- **Active Milestone:** Final Beautification Engine Audit Complete (`0.1.0`)
+- **Active Milestone:** Milestone 7 — Final Approved Dual-Style System (`normal` + `premium`) Complete (`0.1.0`)
 - **Test Status:**
-  - Python `3.12.16` (`satyart-py312` with all 16 ecosystems installed from built wheel): **33 passed, 0 skipped, 0 failed**
-  - Python `3.14.10` (base environment): **27 passed, 6 skipped (uninstalled extras), 0 failed**
-  - Clean zero-dependency `venv` wheel install: **Verified**
-- **Public API:** `satyart.beautify(target=None)` implemented (`satyart.export()` deferred per specification)
+  - Python `3.12.16` (`satyart-py312` with all 16 visualization ecosystems): **43 passed, 0 skipped, 0 failed**
+  - Python `3.14.10` (base environment): **37 passed, 6 skipped (optional uninstalled packages on Py 3.14), 0 failed**
+  - Built wheel (`satyart-0.1.0-py3-none-any.whl`, `1,311,117` bytes) tested in clean zero-dependency `venv` and isolated Matplotlib wheel render check: **Passed**
+- **Public API:** `satyart.beautify(target=None, style="normal")` supporting `"normal"` (Botanical Terracotta, default) and `"premium"` (Premium Editorial, free). `satyart.export()` remains deferred to the next milestone.
 
 ## Completed Milestones
-- [x] **Milestone 1 — Foundation:** Extracted exact SVG/PNG tokens into `references/DESIGN_SPEC.md`, created `AGENTS.md`, `docs/BLUEPRINT.md`, `docs/PROGRESS.md`, `docs/COMPATIBILITY.md`, `pyproject.toml`, `LICENSE`, `.gitignore`, `satyart.design`, `satyart.exceptions`, `satyart.detection`, `satyart.core`, and `satyart.adapters.base`.
-- [x] **Milestone 2 — Reference Charts:** Implemented `MatplotlibAdapter` with dynamic display-space rounded bar clipping, synced legend handles, cycle-preserving color remapping (`remap_default_library_color`), dynamic `axes.prop_cycle` & `image.cmap` detection, horizontal bar value labels, line/area styling, donut proportions, scatter dots, and 5-stop purple heatmap scale. Generated real before/after galleries in `examples/output/` and visually verified against `references/satyart-reference.png`.
-- [x] **Milestone 3 — Matplotlib Ecosystem:** Live-verified Matplotlib, Seaborn (incl. `FacetGrid`, `PairGrid`, `JointGrid`, `ClusterGrid`), Pandas, NetworkX, GeoPandas `1.2.1`, Yellowbrick `1.5`, and Missingno `0.5.2`.
-- [x] **Milestone 4 — Interactive Backends:** Live-verified `PlotlyAdapter` (incl. `Plotly Express` across 16 chart types), `AltairAdapter`, `BokehAdapter`, and `PyEChartsAdapter` (`pyecharts 2.1.0`, handling `Opts` wrappers and `None` option fields).
-- [x] **Milestone 5 — Additional Ecosystems:** Live-verified `HoloViewsAdapter` (`HoloViews 1.23.2` + `hvPlot 0.13.0`), `PlotnineAdapter` (`plotnine 0.15.9` with installed font resolution & discrete palette support), and `Polars 2.2.0` plotting (`Altair`-backed).
-- [x] **Milestone 6 — Comprehensive Beautification Audit & QA:** Generated extended before/after galleries across statistical, relationship, matrix, business, hierarchical, and advanced charts; visually audited and fixed KDE/ECDF hue-to-legend sync, violin summary bar colors, streamplot arrowheads, and Yellowbrick `rcParams` mutation handling; verified wheel build & zero-dep clean install; updated all documentation; pushed cleanly to `origin/main`.
+- [x] **Milestone 1–6 — Initial Dual-Batch Architecture & Cross-Ecosystem Verification:** Core detection, lazy imports, 7 adapters spanning 16 ecosystems, data integrity, idempotency, wheel verification.
+- [x] **Design Explorations V1 & V2 (Impeccable Craft Upgrade):** Audited V1 galleries, preserved approved `Premium Editorial`, executed 5 standalone V2 visual directions (`references/design-exploration-v2/`), and received approval for **`normal` = Botanical Terracotta** and **`premium` = Premium Editorial**.
+- [x] **Milestone 7 — Approved Dual-Style Production Implementation & Audit:**
+  - Centralized `NORMAL_TOKENS` & `PREMIUM_TOKENS` in `src/satyart/design/tokens.py`, bidirectional style-aware cycle/colormap mapping in `src/satyart/design/palette.py`, and lazy cross-platform OFL-1.1 bundled font registration (`DM Sans`, `Lora`, `Inter`) in `src/satyart/design/typography.py`.
+  - Upgraded `MatplotlibAdapter` with weakref-safe directional outer-corner bar clipping (eliminating baseline notches and figure memory leaks), strictly bounded 0–100/0–1 gauge tracks for `normal`, editorial `#181A20` top rules & value annotations for `premium`, `TwoSlopeNorm(vcenter=0)` diverging heatmap handling (`coolwarm`, `center=0`), and safe clean switching (`normal <-> premium`).
+  - Upgraded `PlotlyAdapter`, `AltairAdapter`, `BokehAdapter`, `PyEChartsAdapter`, `HoloViewsAdapter`, and `PlotnineAdapter` for both styles, idempotency, and bidirectional switching.
+  - Generated full before/normal/premium/comparison showcases under `examples/output/` via public `satyart.beautify()` and visually inspected all outputs.
+  - Cleaned rejected experimental artifacts, audited licensing (`THIRD_PARTY_NOTICES.md`, `OFL-*.txt`) and security, updated all project docs, and verified tests & wheel builds.
 
 ## Next Milestone (Out of Current Scope)
-- Implement `satyart.export()` engine in a subsequent phase when authorized.
+- Implement `satyart.export()` engine when explicitly authorized.

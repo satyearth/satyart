@@ -2,37 +2,47 @@
 
 **One Line. Beautiful Charts.**
 
-SatyArt (`satyart`) is a universal Python chart beautification library that transforms existing visualizations into a consistent, modern, publication-ready visual style — without altering your underlying data, statistical calculations, or analytical meaning.
+SatyArt (`satyart`) is a universal Python chart beautification library that transforms existing visualizations across major Python plotting libraries into consistent, publication-ready charts — without altering your underlying data, statistical calculations, or analytical meaning.
 
 ---
 
 ## Installation
 
-```bash
-pip install satyart
-```
-
-Core `satyart` has **zero mandatory heavy dependencies** and uses lazy imports for all visualization backends. Install the optional extras you use, or install alongside your existing plotting stack:
+> Note: `satyart` is currently in active `0.1.0` development and is not yet published on PyPI. Install directly from this repository for local development:
 
 ```bash
-pip install "satyart[matplotlib]"
-pip install "satyart[plotly,altair,bokeh]"
+pip install -e .
 ```
+
+Core `satyart` has **zero mandatory heavy dependencies**, ships legally redistributable bundled OFL-1.1 fonts (`DM Sans`, `Lora`, `Inter`) for cross-platform consistency, runs 100% locally with zero telemetry or network requests, and lazily integrates with your installed plotting backends.
+
+---
+
+## Built-In Visual Styles
+
+`satyart.beautify()` provides **two completely free built-in styles**:
+
+| Style | Aesthetic Identity | Colors & Surfaces | Typography |
+|---|---|---|---|
+| `normal` *(default)* | **Botanical Terracotta** | Warm linen `#FAF8F4`, Terracotta `#C85032`, Forest Pine `#1F6E58`, Saffron `#D99B26`, Aubergine `#5C4D7D` | `DM Sans` |
+| `premium` *(free built-in)* | **Premium Editorial** | Warm ivory paper `#F5F3ED` / `#FFFEFB`, Indigo `#3C3499`, Teal `#0E8B7A`, Gold `#C88919`, Coral `#CC5547` | `Lora` serif headings + `Inter` sans body |
 
 ---
 
 ## Quick Start
 
-### Implicit Active Figure (Matplotlib / Seaborn / Pandas)
+### Implicit Active Figure (Matplotlib / Seaborn / Pandas / NetworkX)
 
 ```python
 import matplotlib.pyplot as plt
 import satyart
 
-plt.bar(["Jan", "Feb", "Mar", "Apr"], [40, 65, 52, 88])
+plt.bar(["Jan", "Feb", "Mar", "Apr"], [42, 68, 54, 89])
 plt.title("Monthly Volume")
 
-satyart.beautify()
+satyart.beautify()  # Default 'normal' (Botanical Terracotta)
+# Or select the free editorial style:
+# satyart.beautify(style="premium")
 
 plt.show()
 ```
@@ -44,59 +54,52 @@ import plotly.express as px
 import satyart
 
 fig = px.bar(x=["A", "B", "C"], y=[20, 50, 35], title="Category Volume")
-satyart.beautify(fig)
+satyart.beautify(fig, style="premium")
 fig.show()
 ```
 
-For immutable / declarative libraries like **Altair**, **HoloViews**, **hvPlot**, and **Plotnine**, assign the returned chart:
+For immutable / declarative libraries (**Altair**, **HoloViews**, **hvPlot**, **Plotnine**, **Polars**), assign the returned object:
 
 ```python
 import altair as alt
 import satyart
 
 chart = alt.Chart(df).mark_bar().encode(x="month:N", y="volume:Q")
-chart = satyart.beautify(chart)
+chart = satyart.beautify(chart, style="normal")
 ```
 
 ---
 
-## Signature Visual Identity
+## Visual Showcases
 
-- **Core Series Palette:** `#7959F5` (Purple), `#19BFAE` (Teal), `#E9B92F` (Gold), `#F77E70` (Coral)
-- **Surfaces & Chrome:** `#FFFFFF` clean chart surface, `#E5E7EF` subtle horizontal gridlines, `#202438` primary text, `#596174` secondary text, hidden spines and tick marks
-- **Chart-Specific Refinements:** Rounded corners on non-stacked bars, smooth round-capped strokes with clean markers on discrete lines, 20% lavender area fills, crisp white-separated donut rings, borderless scatter markers, and a 5-stop purple heatmap scale (`#F0EBFF` → `#7959F5`)
+Generated directly using `satyart.beautify()` via [examples/generate_reference_gallery.py](examples/generate_reference_gallery.py) and [examples/generate_all_charts_showcase.py](examples/generate_all_charts_showcase.py):
 
----
-
-## Before & After Visual Galleries
-
-Generated directly with [examples/generate_reference_gallery.py](examples/generate_reference_gallery.py) and [examples/generate_all_charts_showcase.py](examples/generate_all_charts_showcase.py):
-
-- **Master 9 Reference Charts:** [before_gallery.png](examples/output/before_gallery.png) → [after_gallery.png](examples/output/after_gallery.png)
-- **Statistical Charts:** [statistical_before.png](examples/output/statistical_before.png) → [statistical_after.png](examples/output/statistical_after.png)
-- **Relationship & Matrix Charts:** [relationship_matrix_before.png](examples/output/relationship_matrix_before.png) → [relationship_matrix_after.png](examples/output/relationship_matrix_after.png)
-- **Advanced & Combined Charts:** [advanced_combined_before.png](examples/output/advanced_combined_before.png) → [advanced_combined_after.png](examples/output/advanced_combined_after.png)
+- **Master 9 Reference Charts:**
+  - [Before](examples/output/before/master_9.png) · [Normal (`Botanical Terracotta`)](examples/output/normal/master_9.png) · [Premium (`Premium Editorial`)](examples/output/premium/master_9.png)
+  - Side-by-Side Comparisons: [Before vs Normal](examples/output/comparisons/before_vs_normal_master9.png) · [Before vs Premium](examples/output/comparisons/before_vs_premium_master9.png) · [Normal vs Premium](examples/output/comparisons/normal_vs_premium_master9.png)
+- **Extended Chart Categories:**
+  - Statistical: [Normal](examples/output/normal/statistical.png) · [Premium](examples/output/premium/statistical.png)
+  - Relationship & Matrix: [Normal](examples/output/normal/relationship_matrix.png) · [Premium](examples/output/premium/relationship_matrix.png)
+  - Advanced & Combined: [Normal](examples/output/normal/advanced_combined.png) · [Premium](examples/output/premium/advanced_combined.png)
 
 ---
 
-## Supported Libraries
+## Supported Ecosystems (16 Libraries Verified)
 
-| Ecosystem | Verified Libraries |
-|---|---|
-| **Batch A — Matplotlib Ecosystem** | Matplotlib (`3.11.2`), Seaborn (`0.13.2`), Pandas plotting (`3.1.x`), GeoPandas (`1.2.1`), NetworkX (`3.6.1`/`3.7`), Yellowbrick (`1.5`), Missingno (`0.5.2`) |
-| **Batch B — Interactive** | Plotly (`7.x`), Plotly Express (`7.x`), Altair (`6.3.0`), Bokeh (`3.10.2`), PyECharts (`2.1.0`) |
-| **Batch C — Additional Ecosystems** | Plotnine (`0.15.9`), HoloViews (`1.23.2`), hvPlot (`0.13.0`), Polars plotting (`2.2.0`) |
+- **Batch A (Matplotlib Ecosystem):** Matplotlib (`3.11.2`), Seaborn (`0.13.2`), Pandas plotting (`3.1.x`), GeoPandas (`1.2.1`), NetworkX (`3.6.1`/`3.7`), Yellowbrick (`1.5`), Missingno (`0.5.2`)
+- **Batch B (Interactive):** Plotly (`7.x`), Plotly Express (`7.x`), Altair (`6.3.0`), Bokeh (`3.10.2`), PyECharts (`2.1.0`)
+- **Batch C (Additional Ecosystems):** Plotnine (`0.15.9`), HoloViews (`1.23.2`), hvPlot (`0.13.0`), Polars plotting (`2.2.0`)
 
-See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) for the complete library-wise and chart-wise compatibility matrix, tested Python environments (`3.12.16` and `3.14.10`), and documented limitations.
+See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) for the full compatibility matrix, Python `3.12.16` and `3.14.10` test results, and documented limitations.
 
 ---
 
-## Current Scope & Limitations
+## Scope & Guarantees
 
-- Only `satyart.beautify()` is implemented in `0.1.0`. `satyart.export()` is reserved for a future milestone.
-- Fully local execution: zero telemetry, zero external APIs, zero cloud calls.
-- Repeated calls to `satyart.beautify(fig)` are idempotent and preserve user-defined semantic colors, axis scales (such as log scales), error bars, annotations, and interactive hover/zoom behaviors.
+- Only `satyart.beautify(target=None, style="normal")` is implemented in `0.1.0`; `satyart.export()` is planned for a future milestone.
+- Idempotent & reversible: repeated calls and switching between `normal` and `premium` do not duplicate labels, baseline lines, gauge tracks, or mutate global plotting configuration (`rcParams`).
+- Data-preserving: bar heights, line values, scatter coordinates, semantic user colors, error bars, axis scales, and interactive hover tooltips remain intact.
 
-## License
+## License & Third-Party Fonts
 
-MIT — see [LICENSE](LICENSE).
+Code is licensed under the MIT License ([LICENSE](LICENSE)). Bundled `DM Sans`, `Lora`, and `Inter` font files in `src/satyart/fonts/` are distributed under the SIL Open Font License 1.1 (`OFL-1.1`); see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

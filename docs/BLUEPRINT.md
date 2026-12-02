@@ -1,55 +1,50 @@
 # SatyArt Technical Blueprint
 
 ## 1. Overview
-SatyArt (`satyart`) is a universal, local-only Python chart beautification library that applies a single cohesive signature design system across Python visualization ecosystems via `satyart.beautify()`.
+SatyArt (`satyart`) is a universal, local-only Python chart beautification library that applies one of two free, cohesive built-in visual styles (`style="normal"` default, `style="premium"`) across Python visualization ecosystems via `satyart.beautify()`.
 
 ## 2. Public API Design
 ```python
 import satyart
 
-# Implicit active figure (Matplotlib / Seaborn / Pandas / NetworkX)
+# Implicit active figure using default normal style (Botanical Terracotta)
 satyart.beautify()
 
-# Explicit chart / figure / axes object
-styled = satyart.beautify(fig)
-```
-- `beautify(target=None)`:
-  - When `target is None`, resolves an active, non-empty Matplotlib figure via `matplotlib.pyplot` **only if Matplotlib is already imported and has at least one active figure (`plt.get_fignums()`)**. Never creates an empty figure silently; raises `NoActiveChartError` with clear guidance.
-  - Returns the beautified object (same `Figure`/`Axes` reference for in-place backends like Matplotlib/Plotly/Bokeh/PyECharts, or a new styled `Chart`/object for immutable/declarative specs like Altair/HoloViews/hvPlot/Plotnine).
+# Explicit normal style
+satyart.beautify(style="normal")
 
-## 3. Design System (`satyart.design`)
-Tokens in `design/tokens.py`, `design/palette.py`, `design/typography.py` implement `references/DESIGN_SPEC.md`:
-- **Palette:** `#7959F5`, `#19BFAE`, `#E9B92F`, `#F77E70` (+ harmonious extensions `#4E8DF5`, `#B565F7`, `#F2994A`, `#2D9CDB`).
-- **Heatmap Ramp:** `#F0EBFF` → `#D8CCFF` → `#B39DFF` → `#9478FA` → `#7959F5`.
-- **Chrome:** `#FFFFFF` surface, `#E5E7EF` horizontal gridlines, `#202438` title/metric text, `#596174` secondary/tick/legend text, spines hidden, ticks hidden, borderless legends.
+# Free Premium Editorial style
+satyart.beautify(style="premium")
+
+# Explicit figure / axes / chart object
+styled = satyart.beautify(fig, style="premium")
+```
+- `beautify(target=None, style="normal")`:
+  - Strictly validates `style` (`"normal"` or `"premium"`); raises `InvalidStyleError` for unknown style names or invalid types.
+  - When `target is None`, resolves an active, non-empty Matplotlib figure via `matplotlib.pyplot` **only if Matplotlib is already imported and has at least one active figure (`plt.get_fignums()`)**; otherwise raises `NoActiveChartError`.
+  - Returns the beautified visualization object (in-place for Matplotlib/Plotly/Bokeh/PyECharts; styled copy for declarative Altair/HoloViews/hvPlot/Plotnine).
+
+## 3. Centralized Design System (`satyart.design`)
+All tokens, palettes, and typography stacks live centrally in `design/tokens.py`, `design/palette.py`, and `design/typography.py`, matching [references/DESIGN_SPEC.md](../references/DESIGN_SPEC.md):
+- **`normal` (Botanical Terracotta, Default):** Warm linen `#FAF8F4` ground/surface, palette `#C85032`, `#1F6E58`, `#D99B26`, `#5C4D7D` (+4 mineral extensions), terracotta heatmap `#F6EEE3 → #AE4322`, dotted gridlines `#E6E0D6`, baseline `#8C8478`, bundled OFL `DM Sans` typography, `3.5 px/pt` directional outer bar rounding, strictly guarded bounded gauge tracks.
+- **`premium` (Premium Editorial, Free):** Warm ivory paper `#F5F3ED` + crisp plate `#FFFEFB` with `#181A20` top accent rule, palette `#3C3499`, `#0E8B7A`, `#C88919`, `#CC5547` (+4 print extensions), indigo heatmap `#F3F0E8 → #3C3499`, dotted gridlines `#EAE6DC`, baseline `#8E897C`, bundled OFL `Lora` serif headings + `Inter` sans body, `1.5 px/pt` micro-radius outer bar rounding, horizontal/peak direct value labels.
+- **Bundled Fonts (`src/satyart/fonts/`):** OFL-1.1 static `.ttf` fonts (`DMSans`, `Lora`, `Inter`) with license notices, registered lazily only when Matplotlib styling runs.
 
 ## 4. Adapter Architecture (`satyart.adapters`)
 Every backend implements `BackendAdapter`:
-- `can_handle(obj) -> bool`: fast, safe type/module check without importing uninstalled backends (`sys.modules` / MRO checks).
-- `beautify(obj) -> Any`:
-  1. Detect chart type(s) & visual elements.
-  2. Preserve data & explicit semantic encodings.
-  3. Apply universal styling (typography, backgrounds, gridlines, spines, legends, spacing).
-  4. Apply chart-specific styling (rounded bar corners, line strokes & markers, area tint fills, donut geometry & center summary, scatter dot styling, heatmap ramp, statistical/financial/network refinements).
-  5. Tag/record idempotency state so repeat calls do not distort layout or double-apply styling.
+- `can_handle(obj) -> bool`: fast MRO/module inspection without importing optional backends.
+- `beautify(obj, style="normal") -> Any`:
+  1. Resolve `SatyArtTokens` via `resolve_style_tokens(style)`.
+  2. Preserve data arrays, explicit user semantic colors, axis scales, error bars, and interactive handlers.
+  3. Strip stale `_satyart_added` helper artists cleanly when switching styles (`normal <-> premium`).
+  4. Apply surface/figure background, typography, dotted grids, anchored zero baselines, directional outer bar corners, heatmap/diverging color scales, and clean borderless legends.
+  5. Record applied `style` in `_satyart_style` / `BeautifiedRegistry` (`weakref.finalize` cleanup to guarantee zero retained figure references).
 
-### Shared-Backend Strategy
-- **Matplotlib Ecosystem Adapter (`MatplotlibAdapter`):** Handles `matplotlib.figure.Figure`, `matplotlib.axes.Axes`, `seaborn.axisgrid.FacetGrid`/`PairGrid`/`JointGrid`, Pandas `.plot()` outputs, GeoPandas `Axes`, NetworkX `Axes`, Yellowbrick visualizers (`.ax` / `.fig`), Missingno `Axes`, and Polars-via-Matplotlib/hvPlot when applicable.
-- **Plotly Adapter (`PlotlyAdapter`):** Handles `plotly.graph_objects.Figure` and `plotly.express` figures.
-- **Altair Adapter (`AltairAdapter`):** Handles `altair.Chart`, `LayerChart`, `HConcatChart`, `VConcatChart`, `FacetChart`, `RepeatChart` (Vega-Lite JSON specs, including Polars `.plot` Altair outputs when produced).
-- **Bokeh Adapter (`BokehAdapter`):** Handles `bokeh.plotting.figure` (`Figure`), `LayoutDOM` (`Row`, `Column`, `GridPlot`, `Tabs`).
-- **PyECharts Adapter (`PyEChartsAdapter`):** Handles `pyecharts.charts.*` (`Bar`, `Line`, `Pie`, `Scatter`, `HeatMap`, `Grid`, `Overlap`, etc.) via `options` dict mutation while guarding against uninstalled dependency.
-- **HoloViews / hvPlot Adapter (`HoloViewsAdapter`):** Handles `holoviews.core.Element`, `Overlay`, `Layout`, `NdLayout`, `HoloMap`, `DynamicMap` (and hvPlot outputs, which are HoloViews objects) via `.opts(...)` styling for both Bokeh and Matplotlib backends.
-- **Plotnine Adapter (`PlotnineAdapter`):** Handles `plotnine.ggplot` objects by adding a clean SatyArt `theme(...)` and non-destructive scale/geom defaults when installed.
-
-## 5. Data Integrity & Idempotency Rules
-- Track beautified objects via `BeautifiedRegistry` (`id(obj)` + `weakref.finalize`) so repeated `satyart.beautify(fig)` calls skip destructive re-transforms across both mutable and strict-schema/unhashable objects (e.g., Altair `Chart`, Plotly `Figure`, Bokeh `Plot`).
-- Detect default Matplotlib/Plotly/Seaborn/Altair/Bokeh cycle colors vs. explicit user-supplied or data-mapped colors (e.g. `c=...` scatter colormaps, positive/negative bar coloring, categorical hue mappings) so meaningful encodings are preserved or cleanly re-mapped without losing category identity.
-- Never alter `x`/`y` coordinates, bar heights/widths (in data units), errorbar caps/intervals, axis scale (`log`/`symlog`), or category ordering.
-
-## 6. Testing Strategy
-- Unit tests for tokens, palette cycle remapping, detection, lazy imports, exceptions, and idempotency.
-- Integration tests across all 16 visualization ecosystems verified in Python `3.14.10` and isolated Python `3.12.16` (`satyart-py312` with `geopandas`, `yellowbrick`, `missingno`, `pyecharts`, `plotnine`, `polars`).
-- Data integrity tests verifying exact data arrays, hue-to-legend color correspondence, tick labels, axis limits/scales, and interactive hover/tool preservation.
-- Visual regression & before/after rendering suite generating PNGs of the 9 master charts plus statistical, relationship/matrix, and advanced/combined galleries for inspection against `references/DESIGN_SPEC.md` and `references/satyart-reference.png`.
-- Wheel packaging and clean zero-dependency `venv` installation verification (`python -m build --no-isolation --wheel`).
+## 5. Supported Ecosystems
+- `MatplotlibAdapter`: Matplotlib, Seaborn (`FacetGrid`, `PairGrid`, `JointGrid`, `ClusterGrid`), Pandas `.plot()`, GeoPandas, NetworkX, Yellowbrick, Missingno.
+- `PlotlyAdapter`: Plotly Graph Objects & Plotly Express (`Bar`, `Scatter`, `Pie`, `Heatmap`, `Box`, `Violin`, `Histogram`, `Polar`, `3D`, `Treemap`, `Sunburst`, `Funnel`, `Waterfall`, `Sankey`, `Indicator`, facets).
+- `AltairAdapter`: Altair / Vega-Lite charts & compound views, plus Polars `.plot` Altair figures.
+- `BokehAdapter`: Bokeh `Figure` & `LayoutDOM` (`border_radius` tuple outer rounding, dotted grids, tooltips preserved).
+- `PyEChartsAdapter`: PyECharts options transformation (`Bar`, `Line`, `Pie`, `Scatter`, `HeatMap`).
+- `HoloViewsAdapter`: HoloViews & hvPlot objects routed to Bokeh or Matplotlib render hooks.
+- `PlotnineAdapter`: Plotnine `ggplot` theme + manual discrete scales + unmapped geom defaults while preserving `Scales` in-place.

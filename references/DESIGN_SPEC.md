@@ -1,133 +1,71 @@
 # SatyArt Master Design Specification
 
-Extracted directly from `references/satyart-reference.svg` and visually verified against `references/satyart-reference.png` (which correspond to the 9 master charts in the Figma reference gallery `SatyArt / Signature chart gallery`).
+SatyArt defines exactly **two cohesive built-in visual styles**, selectable cleanly through `satyart.beautify(target=None, style="normal")`. Both styles are completely free and offline.
 
 ---
 
-## 1. Color System
+## 1. Style Overview
 
-### 1.1 Surfaces & Chrome
-| Token | Hex | Usage |
+| Aspect | `normal` (**Botanical Terracotta**, Default) | `premium` (**Premium Editorial**, Free Built-in) |
 |---|---|---|
-| `gallery_bg` | `#F5F6FA` | Outer showcase canvas background (reference gallery surround) |
-| `surface` | `#FFFFFF` | Primary chart figure / axes background |
-| `gridline` | `#E5E7EF` | Horizontal gridlines and baseline (`1 px` solid) |
-| `text_primary` | `#202438` | Chart titles, donut center summary metric, high-emphasis text |
-| `text_secondary` | `#596174` | Subtitles, axis tick labels, axis titles, legend labels, direct value labels |
-
-### 1.2 Categorical Series Palette
-Core 4 signature colors (from design system & master reference):
-1. **Purple (Primary):** `#7959F5`
-2. **Teal (Secondary):** `#19BFAE`
-3. **Gold (Tertiary):** `#E9B92F`
-4. **Coral (Quaternary):** `#F77E70`
-
-Extended categorical colors (harmonized saturation/luminance for >4 series):
-5. **Sky Blue:** `#4E8DF5`
-6. **Orchid:** `#B565F7`
-7. **Amber:** `#F2994A`
-8. **Cerulean:** `#2D9CDB`
-
-### 1.3 Area & Tint Tokens
-- **Primary Area Fill:** `#E4DEFF` (equivalent to `#7959F5` at `0.20` alpha over `#FFFFFF`; general multi-series area fill alpha = `0.20`).
-
-### 1.4 Sequential Heatmap Scale (Low → High)
-5-stop purple luminance ramp extracted from Heatmap cells & legend pills:
-1. `#F0EBFF` (0.00 — Low)
-2. `#D8CCFF` (0.25)
-3. `#B39DFF` (0.50)
-4. `#9478FA` (0.75)
-5. `#7959F5` (1.00 — High)
-
-### 1.5 Semantic & Diverging Helpers (Preserved When User/Data Encodes Meaning)
-- Positive / Negative semantic defaults (when diverging or explicitly needed without overriding user colors): `#19BFAE` (positive) / `#F77E70` (negative), diverging midpoint `#F5F6FA`.
+| **Reference Gallery** | [direction_3_botanical_terracotta.png](design-exploration-v2/direction_3_botanical_terracotta.png) | [direction_2_premium_editorial.png](design-exploration/direction_2_premium_editorial.png) |
+| **Visual Voice** | Organic, standalone mineral print clarity | Publication-grade serif & ink restraint |
+| **Figure Background** | `#FAF8F4` (Warm Linen) | `#F5F3ED` (Warm Ivory Paper) |
+| **Axes Surface** | `#FAF8F4` (Warm Linen) | `#FFFEFB` (Crisp Editorial Plate) |
+| **Top Accent Rule** | None (`top_accent_rule=False`) | `#181A20` crisp horizontal rule (`1.35 pt`) |
+| **Gridlines** | `#E6E0D6`, dotted (`:`), `0.95 pt` | `#EAE6DC`, dotted (`:`), `0.95 pt` |
+| **Zero Baseline** | `#8C8478` (`1.05 pt`) | `#8E897C` (`1.10 pt`) |
+| **Primary / Text Ink** | `#1D1B18` (title), `#4E483F` (ticks/body), `#6B645A` (muted) | `#181A20` (title), `#524F47` (ticks/body), `#757168` (muted) |
 
 ---
 
-## 2. Typography
+## 2. Color Palettes & Heatmaps
 
-From SVG glyph path metrics and frame bounding boxes (`460×356` card coordinates):
+### 2.1 `normal` — Botanical Terracotta
+- **Core 4 Series:**
+  1. Burnt Terracotta: `#C85032`
+  2. Forest Pine: `#1F6E58`
+  3. Honey Saffron: `#D99B26`
+  4. Aubergine Slate: `#5C4D7D`
+- **Extended Series (5–8):** `#3B6D8C`, `#B86B35`, `#5D8256`, `#A84A5C`
+- **Sequential Heatmap Ramp (5 stops Low → High):** `#F6EEE3` → `#F0D1AE` → `#E59D70` → `#D96B43` → `#AE4322`
+- **Diverging Palette (`center=0`):** `#C85032` ↔ `#FAF8F4` ↔ `#1F6E58`
+- **Bounded Scale Track Fill (strictly bounded 0–100 / 0–1 scales only):** `#EFEBE2`
+- **Area Fill Alpha:** `0.20` (`area_fill_primary = #EFE3DA`)
 
-| Role | Size (pt / px) | Weight | Color | Cap Height (SVG) |
+### 2.2 `premium` — Premium Editorial
+- **Core 4 Series:**
+  1. Indigo: `#3C3499`
+  2. Teal: `#0E8B7A`
+  3. Gold: `#C88919`
+  4. Coral: `#CC5547`
+- **Extended Series (5–8):** `#3D6B99`, `#7A3E65`, `#6D7D36`, `#8C5638`
+- **Sequential Heatmap Ramp (5 stops Low → High):** `#F3F0E8` → `#D6D1EB` → `#A197D1` → `#6C60B5` → `#3C3499`
+- **Diverging Palette (`center=0`):** `#CC5547` ↔ `#F5F3ED` ↔ `#0E8B7A`
+- **Area Fill Alpha:** `0.18` (`area_fill_primary = #E6E4F2`)
+
+---
+
+## 3. Typography & Bundled Fonts (`OFL-1.1`)
+
+Bundled static `.ttf` fonts under `src/satyart/fonts/` ensure identical cross-platform rendering with zero runtime network downloads and automatic Unicode fallback (`DejaVu Sans` / `DejaVu Serif`):
+
+| Style | Title Stack (Matplotlib / Web) | Body & Tick Stack (Matplotlib / Web) | Title Weight | Sizes (pt) |
 |---|---|---|---|---|
-| **Chart Title** | `22 px` (`16.5 pt` in matplotlib / scaled cleanly for figure DPI) | Bold / SemiBold (`600`–`700`) | `#202438` | `16.0 px` |
-| **Chart Subtitle** | `12 px` (`9.5–10 pt`) | Regular (`400`) | `#596174` | `8.7–9.0 px` |
-| **Donut Center Metric** | `24 px` (`18 pt`) | SemiBold / Bold (`600`–`700`) | `#202438` | `17.7 px` |
-| **Axis Tick Labels** | `11 px` (`9 pt`) | Regular (`400`) | `#596174` | `8.0–8.2 px` |
-| **Direct Value Labels** | `11 px` (`9 pt`) | Regular (`400`) | `#596174` | `8.2 px` |
-| **Legend Labels** | `12 px` (`9.5 pt`) | Regular (`400`) | `#596174` | `8.7–9.0 px` |
-
-**Font Family Stack:**
-- Web / Interactive (`Plotly`, `Altair`, `Bokeh`, `PyECharts`): `"Inter, Segoe UI, -apple-system, BlinkMacSystemFont, Helvetica Neue, Arial, sans-serif"`
-- Desktop / Matplotlib (`Matplotlib`, `Seaborn`, `Pandas`, `NetworkX`, etc.): `["Inter", "Segoe UI", "DejaVu Sans", "Arial", "sans-serif"]`
+| `normal` | `DM Sans` (`DMSans-{400,500,600,700}.ttf`) + fallbacks | `DM Sans` + fallbacks | `bold` | Title `13.5`, Donut center `15.5`, Label `9.4`, Legend `8.8`, Tick `8.6` |
+| `premium` | `Lora` (`Lora-{400,500,600,700}.ttf`), `Georgia Pro`, `Georgia`, `DejaVu Serif` | `Inter` (`Inter-{400,500,600,700}.ttf`), `Arial Nova`, `Segoe UI`, `DejaVu Sans` | `bold` | Title `13.5`, Donut center `15.5`, Label `9.2`, Legend `8.6`, Tick `8.5` |
 
 ---
 
-## 3. Layout, Spacing, & Chrome
+## 4. Chart Geometry & Behavioral Rules
 
-- **Card Reference Dimensions:** `460 × 356 px`, card corner radius `14 px` (`rx="14"`), internal padding `24 px`.
-- **Plot Region:** `412 × 220 px` (`x: 24..436`, `y: 86..306` in card space), horizontal gridlines spanning `370 px`.
-- **Spines / Axis Borders:** All 4 outer spines (`top`, `right`, `left`, `bottom`) **hidden** (`0 px`).
-- **Tick Marks:** Tick marks (`ticks`) **hidden** (`length = 0`); labels only.
-- **Gridlines:**
-  - Vertical bar, Line, Area, Scatter, Grouped bar, Stacked bar: **5 horizontal gridlines** (`#E5E7EF`, `1 px` solid, including baseline at `0`), **no vertical gridlines**.
-  - Horizontal bar: **No gridlines** (clean open canvas with direct value labels at bar tips).
-  - Donut & Heatmap: **No gridlines**.
-- **Legend:**
-  - Placement: **Bottom-left** aligned with card content (`y = 323` in card space), or **bottom-centered** for Donut.
-  - Marker: **Solid circular dot**, `9 px` diameter (`r = 4.5 px`), `6 px` gap before label text, `~35 px` horizontal spacing between items.
-  - Frame/Border: **None** (`frameon = False`, transparent background).
-
----
-
-## 4. Chart-Specific Geometry & Styling (The 9 Reference Charts)
-
-1. **Vertical Bar**
-   - Bar fill: `#7959F5` (or palette sequence for multi-category/series when semantic).
-   - Bar width: `30 px` on `59 px` pitch (`~0.51` width ratio; target `0.52–0.62` in Matplotlib/Plotly).
-   - Corner radius: `3 px` (`rx="3"`) on corners (all 4 corners rounded in reference SVG; visually crisp soft-rounded top & base).
-   - Horizontal `#E5E7EF` gridlines, zero vertical gridlines.
-
-2. **Horizontal Bar**
-   - Bar fill: `#7959F5`.
-   - Bar height: `18 px` on `29 px` pitch (`~0.62` height ratio).
-   - Corner radius: `3 px`.
-   - No gridlines; value labels (`40`, `65`, `52`, `88`, `72`, `95`) rendered `~8–10 px` to the right of each bar end in `#596174` (`11 px`).
-
-3. **Line**
-   - Line stroke: `3 px` (`~2.5–3.0 pt` in Matplotlib), `stroke-linecap="round"`, `stroke-linejoin="round"`.
-   - Colors: Series A `#7959F5`, Series B `#19BFAE`.
-   - Markers: Circular markers (`7 px` diameter, `r = 3.5 px`) matching series color (no edge border) on primary/discrete series.
-
-4. **Area**
-   - Fill: `#E4DEFF` (`#7959F5` at `0.20` alpha over white).
-   - Top line stroke: `3 px` `#7959F5`, round cap/join.
-   - Markers: Circular `r = 3.5 px` (`7 px` diameter) filled `#7959F5`.
-
-5. **Donut**
-   - Ring geometry: Center `(230, 188)` in card; middle radius `74 px`, stroke width `30 px` (`R_outer = 89 px`, `R_inner = 59 px`, inner hole ratio `~0.66`).
-   - Segment caps: Rounded (`stroke-linecap="round"`) with `#7959F5`, `#19BFAE`, `#E9B92F`.
-   - Center label: Summary metric (`100%`) in `24 px` bold `#202438`.
-   - Legend: Bottom-centered (`A · 42%`, `B · 29%`, `C · 29%`).
-
-6. **Scatter**
-   - Markers: Solid circular dots, `8 px` diameter (`r = 4 px`, ~`45–64 pt²` area in Matplotlib), no border stroke (`edgecolors="none"`), full opacity (`0.90–1.0`).
-   - Colors: Series A `#7959F5`, Series B `#19BFAE`.
-   - Horizontal `#E5E7EF` gridlines only.
-
-7. **Heatmap**
-   - Cells: Rounded rectangles (`46 × 28 px`, `6 px` gaps between cells, `3 px` corner radius).
-   - Color scale: 5-stop purple ramp `#F0EBFF → #D8CCFF → #B39DFF → #9478FA → #7959F5`.
-   - Column labels (`Mon`–`Sun`) along **top**; row labels (`1`–`5`) along **left**; no tick marks.
-   - Legend: Bottom-centered `Low` `[5 rounded pills]` `High`.
-
-8. **Grouped Bar**
-   - Paired bars per category (`16 px` width each, `4 px` gap between bars in group, `3 px` corner radius).
-   - Colors: `#7959F5`, `#19BFAE`.
-   - Horizontal `#E5E7EF` gridlines only.
-
-9. **Stacked Bar**
-   - Bar width: `30 px` (`~0.52` width ratio).
-   - Segment corners: **Square (`r = 0 px`)** so stacked segments stack flush without corner gaps.
-   - Colors: `#7959F5` (base), `#19BFAE` (top).
-   - Horizontal `#E5E7EF` gridlines only.
+- **Directional Bar Corners (Zero Baseline Notches):** Non-stacked, non-histogram bars round **outer terminal corners only** (`3.5 pt` for `normal`, `1.5 pt` for `premium`): top corners on positive vertical bars, bottom corners on negative vertical bars, right corners on positive horizontal bars, left corners on negative horizontal bars.
+- **Stacked Bars & Histograms:** Crisp square corners (`0 pt`) with subtle `surface` separators (`1.2–1.3 pt`) so segments stack flush and clearly.
+- **Horizontal Gauge Tracks (`normal` only):** Applied only when the chart clearly encodes a bounded `0–100` or `0–1` range (explicit bounds/ticks or percentage/score/index semantics). Unbounded counts/revenue quantities never receive fabricated gauge tracks.
+- **Line & Area Strokes:** `2.3 pt` (`normal`) / `2.1 pt` (`premium`), round caps/joins, surface-haloed circular dot markers on marked/discrete series (`1.4–1.5 pt` edge), exact unmodified data segments (zero artificial smoothing).
+- **Direct Annotations:**
+  - `premium`: adds direct value labels on uncluttered horizontal bars, peak callout on uncluttered single-series vertical bars, and direct end-of-line series labels when multiple labeled curves have no explicit legend box.
+  - `normal`: keeps bar tops/ends clean and supports clean non-overlapping direct end-of-line series labels when no legend box is present.
+- **Scatter:** Circular points with crisp `surface`-colored halo strokes (`54 pt²` `normal`, `46 pt²` `premium`) preserving numeric color arrays when mapped.
+- **Donut / Pie:** Donut ring ratio `0.31` (`normal`) / `0.27` (`premium`), separated by `2.4 pt` `surface`-colored wedge borders, with bold title-font center metrics.
+- **Heatmap & Diverging Correlation:** Smooth sequential ramps (`normal` terracotta / `premium` indigo) and `TwoSlopeNorm(vcenter=0)` diverging maps preserving zero neutrality, paired with `surface`-colored cell gutters (`2.0 pt`) and luminance-aware cell text contrast (`#FFFFFF` vs dark ink).

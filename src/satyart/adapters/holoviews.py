@@ -5,8 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from satyart.adapters.base import BackendAdapter
-from satyart.design.palette import HEATMAP_PALETTE, SIGNATURE_PALETTE
-from satyart.design.tokens import TOKENS
+from satyart.design.tokens import SatyArtTokens, StyleName, resolve_style_tokens
 from satyart.styling import BeautifiedRegistry, has_mro_prefix
 
 _BEAUTIFIED_HV = BeautifiedRegistry()
@@ -20,15 +19,15 @@ class HoloViewsAdapter(BackendAdapter):
     def can_handle(self, target: Any) -> bool:
         return has_mro_prefix(target, "holoviews.core")
 
-    def beautify(self, target: Any) -> Any:
-        if _BEAUTIFIED_HV.contains(target):
+    def beautify(self, target: Any, style: StyleName = "normal") -> Any:
+        tokens = resolve_style_tokens(style)
+        if _BEAUTIFIED_HV.contains(target, style=tokens.name):
             return target
 
         import holoviews as hv
 
         backend = hv.Store.current_backend
 
-        # Build backend-specific non-destructive styling hook
         if backend == "bokeh":
             from satyart.adapters.bokeh import BokehAdapter
 
@@ -37,14 +36,11 @@ class HoloViewsAdapter(BackendAdapter):
             def _satyart_bokeh_hook(plot: Any, element: Any) -> None:
                 fig = getattr(plot, "state", None)
                 if fig is not None:
-                    bokeh_adapter._style_plot(fig)
+                    bokeh_adapter._style_plot(fig, style=tokens.name)
 
-            styled = target.opts(
-                bgcolor=TOKENS.surface,
-                hooks=[_satyart_bokeh_hook],
-            )
-            # Apply palette cycle cleanly to common elements if supported
-            styled = self._apply_hv_element_opts(styled, backend="bokeh")
+            setattr(_satyart_bokeh_hook, "_is_satyart_hook", True)
+            styled = target.opts(bgcolor=tokens.surface, hooks=[_satyart_bokeh_hook])
+            styled = self._apply_hv_element_opts(styled, backend="bokeh", tokens=tokens)
         elif backend == "matplotlib":
             from satyart.adapters.matplotlib import MatplotlibAdapter
 
@@ -52,33 +48,37 @@ class HoloViewsAdapter(BackendAdapter):
 
             def _satyart_mpl_hook(plot: Any, element: Any) -> None:
                 fig = getattr(plot, "state", None)
-                if fig is not None and not getattr(fig, "_satyart_beautified", False):
-                    mpl_adapter.beautify(fig)
+                if fig is not None and getattr(fig, "_satyart_style", None) != tokens.name:
+                    mpl_adapter.beautify(fig, style=tokens.name)
 
-            styled = target.opts(
-                bgcolor=TOKENS.surface,
-                hooks=[_satyart_mpl_hook],
-            )
-            styled = self._apply_hv_element_opts(styled, backend="matplotlib")
+            setattr(_satyart_mpl_hook, "_is_satyart_hook", True)
+            styled = target.opts(bgcolor=tokens.surface, hooks=[_satyart_mpl_hook])
+            styled = self._apply_hv_element_opts(styled, backend="matplotlib", tokens=tokens)
         else:
-            styled = target.opts(bgcolor=TOKENS.surface)
+            styled = target.opts(bgcolor=tokens.surface)
 
-        _BEAUTIFIED_HV.add(styled)
+        _BEAUTIFIED_HV.add(styled, style=tokens.name)
         return styled
 
-    def _apply_hv_element_opts(self, obj: Any, backend: str) -> Any:
+    def _apply_hv_element_opts(
+        self,
+        obj: Any,
+        *,
+        backend: str,
+        tokens: SatyArtTokens,
+    ) -> Any:
         import holoviews as hv
 
-        pal = hv.Cycle(list(SIGNATURE_PALETTE))
+        pal = hv.Cycle(list(tokens.series_palette))
         common_opts = []
         for elem_name, kw in (
             ("Bars", {"color": pal}),
-            ("Curve", {"color": pal, "line_width": TOKENS.line_width_pt}),
-            ("Area", {"color": pal, "alpha": TOKENS.area_fill_alpha}),
-            ("Scatter", {"color": pal, "size": 8 if backend == "bokeh" else 48}),
-            ("HeatMap", {"cmap": list(HEATMAP_PALETTE)}),
-            ("Histogram", {"fill_color": TOKENS.purple, "line_color": TOKENS.surface}),
-            ("BoxWhisker", {"box_fill_color": TOKENS.area_fill_primary}),
+            ("Curve", {"color": pal, "line_width": tokens.line_width_pt}),
+            ("Area", {"color": pal, "alpha": tokens.area_fill_alpha}),
+            ("Scatter", {"color": pal, "size": 8 if backend == "bokeh" else tokens.scatter_marker_area_pt2}),
+            ("HeatMap", {"cmap": list(tokens.heatmap_stops)}),
+            ("Histogram", {"fill_color": tokens.primary, "line_color": tokens.surface}),
+            ("BoxWhisker", {"box_fill_color": tokens.area_fill_primary}),
         ):
             opt_cls = getattr(hv.opts, elem_name, None)
             if opt_cls is not None:

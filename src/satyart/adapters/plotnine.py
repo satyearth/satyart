@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import copy
 from typing import Any
 
 from satyart.adapters.base import BackendAdapter
-from satyart.design.palette import SIGNATURE_PALETTE
-from satyart.design.tokens import TOKENS
+from satyart.design.palette import is_default_library_color, remap_default_library_color
+from satyart.design.tokens import StyleName, resolve_style_tokens
 from satyart.design.typography import resolve_installed_matplotlib_font
 from satyart.styling import BeautifiedRegistry, has_mro_prefix
 
@@ -35,51 +36,66 @@ class PlotnineAdapter(BackendAdapter):
     def can_handle(self, target: Any) -> bool:
         return has_mro_prefix(target, "plotnine") and hasattr(target, "theme")
 
-    def beautify(self, target: Any) -> Any:
-        if _BEAUTIFIED_GGPLOT.contains(target):
+    def beautify(self, target: Any, style: StyleName = "normal") -> Any:
+        tokens = resolve_style_tokens(style)
+        if _BEAUTIFIED_GGPLOT.contains(target, style=tokens.name):
             return target
 
         import plotnine as p9
 
-        font_fam = resolve_installed_matplotlib_font()[0]
+        title_font = resolve_installed_matplotlib_font(style=tokens.name, role="title")[0]
+        body_font = resolve_installed_matplotlib_font(style=tokens.name, role="body")[0]
+
         satyart_theme = p9.theme(
-            plot_background=p9.element_rect(fill=TOKENS.surface, color="none"),
-            panel_background=p9.element_rect(fill=TOKENS.surface, color="none"),
+            plot_background=p9.element_rect(fill=tokens.figure_bg, color="none"),
+            panel_background=p9.element_rect(fill=tokens.surface, color="none"),
             panel_border=p9.element_blank(),
             panel_grid_major_x=p9.element_blank(),
             panel_grid_minor=p9.element_blank(),
-            panel_grid_major_y=p9.element_line(color=TOKENS.gridline, size=0.8),
+            panel_grid_major_y=p9.element_line(
+                color=tokens.gridline, size=0.85, linetype="dotted"
+            ),
             axis_ticks=p9.element_blank(),
-            axis_line=p9.element_blank(),
-            text=p9.element_text(family=font_fam, color=TOKENS.text_secondary),
+            axis_line_x=p9.element_line(color=tokens.baseline_color, size=0.8),
+            axis_line_y=p9.element_blank(),
+            text=p9.element_text(family=body_font, color=tokens.text_secondary),
             plot_title=p9.element_text(
-                family=font_fam,
-                color=TOKENS.text_primary,
-                size=TOKENS.title_size_pt,
-                weight="bold",
+                family=title_font,
+                color=tokens.text_primary,
+                size=tokens.title_size_pt,
+                weight=tokens.title_weight,
                 ha="left",
             ),
             axis_text=p9.element_text(
-                family=font_fam,
-                color=TOKENS.text_secondary,
-                size=TOKENS.tick_size_pt,
+                family=body_font,
+                color=tokens.text_secondary,
+                size=tokens.tick_size_pt,
             ),
             legend_background=p9.element_rect(fill="none", color="none"),
             legend_key=p9.element_rect(fill="none", color="none"),
         )
-        styled = target + satyart_theme
+        styled = copy.deepcopy(target)
+        # Drop previously injected SatyArt manual scales in-place to preserve Plotnine's Scales object
+        existing_scales = getattr(styled, "scales", None)
+        if existing_scales is not None and hasattr(existing_scales, "__len__"):
+            for idx in range(len(existing_scales) - 1, -1, -1):
+                if getattr(existing_scales[idx], "_satyart_added", False):
+                    del existing_scales[idx]
 
-        # Apply signature palette cleanly for discrete scales when no custom scale exists
-        mapping = getattr(target, "mapping", {}) or {}
-        data = getattr(target, "data", None)
-        scales = list(getattr(target, "scales", []))
+        styled = styled + satyart_theme
+
+        mapping = getattr(styled, "mapping", {}) or {}
+        data = getattr(styled, "data", None)
+        scales = list(getattr(styled, "scales", []))
         scale_aesthetics = {
             aes for sc in scales for aes in getattr(sc, "aesthetics", ())
         }
 
         if "fill" in mapping and "fill" not in scale_aesthetics and _is_discrete_mapping(data, mapping["fill"]):
             if hasattr(p9, "scale_fill_manual"):
-                styled = styled + p9.scale_fill_manual(values=list(SIGNATURE_PALETTE) * 4)
+                sc_fill = p9.scale_fill_manual(values=list(tokens.series_palette) * 4)
+                setattr(sc_fill, "_satyart_added", True)
+                styled = styled + sc_fill
         if (
             ("color" in mapping or "colour" in mapping)
             and "color" not in scale_aesthetics
@@ -87,9 +103,10 @@ class PlotnineAdapter(BackendAdapter):
         ):
             col_name = mapping.get("color") or mapping.get("colour")
             if _is_discrete_mapping(data, col_name) and hasattr(p9, "scale_color_manual"):
-                styled = styled + p9.scale_color_manual(values=list(SIGNATURE_PALETTE) * 4)
+                sc_col = p9.scale_color_manual(values=list(tokens.series_palette) * 4)
+                setattr(sc_col, "_satyart_added", True)
+                styled = styled + sc_col
 
-        # Default unmapped geom fill/color -> SatyArt purple
         for layer in getattr(styled, "layers", []):
             geom = getattr(layer, "geom", None)
             if geom is None:
@@ -101,22 +118,31 @@ class PlotnineAdapter(BackendAdapter):
                 if (
                     "fill" not in mapping
                     and "fill" not in lmap
-                    and "fill" not in aes_params
                     and any(k in gname for k in ("bar", "col", "histogram", "area", "ribbon", "boxplot", "violin"))
                 ):
-                    aes_params["fill"] = TOKENS.purple
-                    if "area" in gname or "ribbon" in gname or "violin" in gname:
-                        aes_params.setdefault("alpha", TOKENS.area_fill_alpha)
+                    cur_fill = aes_params.get("fill")
+                    if cur_fill is None or (isinstance(cur_fill, str) and is_default_library_color(cur_fill)):
+                        aes_params["fill"] = (
+                            remap_default_library_color(cur_fill, style=tokens.name)
+                            if isinstance(cur_fill, str)
+                            else tokens.primary
+                        ) or tokens.primary
+                        if "area" in gname or "ribbon" in gname or "violin" in gname:
+                            aes_params["alpha"] = tokens.area_fill_alpha
                 if (
                     "color" not in mapping
                     and "colour" not in mapping
                     and "color" not in lmap
                     and "colour" not in lmap
-                    and "color" not in aes_params
-                    and "colour" not in aes_params
                     and any(k in gname for k in ("line", "point", "path", "smooth"))
                 ):
-                    aes_params["color"] = TOKENS.purple
+                    cur_col = aes_params.get("color")
+                    if cur_col is None or (isinstance(cur_col, str) and is_default_library_color(cur_col)):
+                        aes_params["color"] = (
+                            remap_default_library_color(cur_col, style=tokens.name)
+                            if isinstance(cur_col, str)
+                            else tokens.primary
+                        ) or tokens.primary
 
-        _BEAUTIFIED_GGPLOT.add(styled)
+        _BEAUTIFIED_GGPLOT.add(styled, style=tokens.name)
         return styled

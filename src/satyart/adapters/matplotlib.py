@@ -9,7 +9,6 @@ from satyart.adapters.base import BackendAdapter
 from satyart.design.palette import (
     DIVERGING_PALETTE,
     HEATMAP_PALETTE,
-    SIGNATURE_PALETTE,
     hex_to_rgba,
     is_default_library_color,
     remap_default_library_color,
@@ -470,13 +469,6 @@ class MatplotlibAdapter(BackendAdapter):
         ]
         wedges = [p for p in ax.patches if isinstance(p, mpatches.Wedge)]
         polygons = [p for p in ax.patches if isinstance(p, mpatches.Polygon)]
-        loose_rects = [
-            p
-            for p in ax.patches
-            if isinstance(p, mpatches.Rectangle)
-            and p is not ax.patch
-            and not any(p in c.patches for c in bar_containers)
-        ]
         # Boxplot PathPatches (matplotlib >= 3.x with patch_artist=True)
         path_patches = [p for p in ax.patches if isinstance(p, mpatches.PathPatch)]
         fancy_arrows = [p for p in ax.patches if isinstance(p, mpatches.FancyArrowPatch)]
@@ -810,7 +802,7 @@ class MatplotlibAdapter(BackendAdapter):
         }
 
         styled_count = 0
-        for idx, line in enumerate(lines):
+        for line in lines:
             cur_color = line.get_color()
             if _is_default_or_unassigned(cur_color):
                 target_color = _remap_color(cur_color, offset=series_offset, fallback_idx=styled_count)
@@ -1241,7 +1233,7 @@ class MatplotlibAdapter(BackendAdapter):
                     fcs = pc.get_facecolor()
                     if len(fcs):
                         label_colors[lbl] = fcs[0]
-            for idx, p in enumerate(ax.patches):
+            for p in ax.patches:
                 lbl = p.get_label()
                 if lbl and not lbl.startswith("_"):
                     label_colors[lbl] = p.get_facecolor()

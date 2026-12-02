@@ -121,8 +121,6 @@ DEFAULT_LIBRARY_HEX_COLORS: frozenset[str] = frozenset(
         "#FF9DA6",
         "#9D755D",
         "#BAB0AC",
-        # Bokeh default blue
-        "#1F77B4",
     }
 )
 

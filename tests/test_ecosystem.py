@@ -109,14 +109,14 @@ def test_pandas_plotting_single_and_subplots() -> None:
 
 
 def test_networkx_graph_beautification() -> None:
-    fig, ax = plt.subplots()
+    _fig, ax = plt.subplots()
     G = nx.balanced_tree(2, 3)
     pos = nx.spring_layout(G, seed=7)
     nx.draw(G, pos=pos, ax=ax, with_labels=True)
     assert satyart.beautify(ax) is ax
     assert not ax.axison
     # Node scatter faces should adopt SatyArt purple
-    node_coll = [c for c in ax.collections if hasattr(c, "get_offsets")][0]
+    node_coll = next(c for c in ax.collections if hasattr(c, "get_offsets"))
     assert rgba_to_hex(node_coll.get_facecolor()[0]) == TOKENS.purple
 
 

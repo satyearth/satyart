@@ -7,7 +7,6 @@ from typing import Any
 from satyart.adapters.base import BackendAdapter
 from satyart.design.palette import (
     HEATMAP_PALETTE,
-    SIGNATURE_PALETTE,
     is_default_library_color,
     series_color,
 )

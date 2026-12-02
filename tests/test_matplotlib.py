@@ -34,7 +34,7 @@ def test_auto_detection_beautify_no_args() -> None:
 
 
 def test_multiple_figures_auto_targets_active_only() -> None:
-    fig1, ax1 = plt.subplots()
+    _fig1, ax1 = plt.subplots()
     ax1.bar(["A", "B"], [10, 20])
     fig2, ax2 = plt.subplots()
     ax2.bar(["C", "D"], [30, 40])

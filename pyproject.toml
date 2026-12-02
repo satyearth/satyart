@@ -1,0 +1,63 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "satyart"
+version = "0.1.0"
+description = "One Line. Beautiful Charts. Universal chart beautification for Python visualization libraries."
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.9"
+authors = [
+    {name = "Satyarth Ranjan"}
+]
+keywords = ["visualization", "charts", "matplotlib", "seaborn", "plotly", "altair", "bokeh", "design"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering :: Visualization",
+]
+dependencies = []
+
+[project.optional-dependencies]
+matplotlib = ["matplotlib>=3.6"]
+seaborn = ["matplotlib>=3.6", "seaborn>=0.12"]
+pandas = ["matplotlib>=3.6", "pandas>=1.5"]
+plotly = ["plotly>=5.10"]
+altair = ["altair>=5.0"]
+bokeh = ["bokeh>=3.0"]
+pyecharts = ["pyecharts>=2.0"]
+holoviews = ["holoviews>=1.16"]
+plotnine = ["plotnine>=0.12"]
+all = [
+    "matplotlib>=3.6",
+    "seaborn>=0.12",
+    "pandas>=1.5",
+    "plotly>=5.10",
+    "altair>=5.0",
+    "bokeh>=3.0",
+    "pyecharts>=2.0",
+    "holoviews>=1.16",
+    "hvplot>=0.9",
+    "plotnine>=0.12",
+]
+dev = [
+    "pytest>=7.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra -q"

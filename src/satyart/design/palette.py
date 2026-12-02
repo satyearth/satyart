@@ -1,0 +1,133 @@
+"""Color palette utilities and default-color detection helpers."""
+
+from __future__ import annotations
+
+from typing import Sequence
+
+from satyart.design.tokens import TOKENS
+
+SIGNATURE_PALETTE: tuple[str, ...] = (
+    TOKENS.purple,
+    TOKENS.teal,
+    TOKENS.gold,
+    TOKENS.coral,
+    TOKENS.sky_blue,
+    TOKENS.orchid,
+    TOKENS.amber,
+    TOKENS.cerulean,
+)
+
+HEATMAP_PALETTE: tuple[str, ...] = TOKENS.heatmap_stops
+DIVERGING_PALETTE: tuple[str, ...] = TOKENS.diverging_stops
+
+
+def series_color(index: int) -> str:
+    """Return the signature color for a 0-based series index, cycling safely."""
+    return SIGNATURE_PALETTE[index % len(SIGNATURE_PALETTE)]
+
+
+def palette_for(count: int) -> list[str]:
+    """Return a list of ``count`` signature colors."""
+    return [series_color(i) for i in range(max(0, count))]
+
+
+def hex_to_rgb(hex_color: str) -> tuple[int, int, int]:
+    """Convert ``#RRGGBB`` (or ``#RGB``) into an integer RGB tuple."""
+    cleaned = hex_color.strip().lstrip("#")
+    if len(cleaned) == 3:
+        cleaned = "".join(ch * 2 for ch in cleaned)
+    if len(cleaned) != 6:
+        raise ValueError(f"Invalid hex color: {hex_color!r}")
+    return (
+        int(cleaned[0:2], 16),
+        int(cleaned[2:4], 16),
+        int(cleaned[4:6], 16),
+    )
+
+
+def hex_to_rgba(hex_color: str, alpha: float = 1.0) -> tuple[float, float, float, float]:
+    """Convert ``#RRGGBB`` into a normalized 0..1 RGBA tuple."""
+    r, g, b = hex_to_rgb(hex_color)
+    return (r / 255.0, g / 255.0, b / 255.0, float(alpha))
+
+
+def hex_to_css_rgba(hex_color: str, alpha: float = 1.0) -> str:
+    """Convert ``#RRGGBB`` into a CSS ``rgba(r, g, b, a)`` string."""
+    r, g, b = hex_to_rgb(hex_color)
+    return f"rgba({r}, {g}, {b}, {alpha:.3g})"
+
+
+def rgba_to_hex(rgba: Sequence[float]) -> str:
+    """Convert a 0..1 RGB(A) sequence into an uppercase ``#RRGGBB`` hex string."""
+    r = max(0, min(255, round(float(rgba[0]) * 255)))
+    g = max(0, min(255, round(float(rgba[1]) * 255)))
+    b = max(0, min(255, round(float(rgba[2]) * 255)))
+    return f"#{r:02X}{g:02X}{b:02X}"
+
+
+# Known default cycles across Matplotlib, Seaborn, Plotly, Bokeh, and Vega/Altair.
+# Used to distinguish library defaults (safe to restyle) from explicit user-supplied colors.
+DEFAULT_LIBRARY_HEX_COLORS: frozenset[str] = frozenset(
+    {
+        # Matplotlib tab10 / v2 cycle
+        "#1F77B4",
+        "#FF7F0E",
+        "#2CA02C",
+        "#D62728",
+        "#9467BD",
+        "#8C564B",
+        "#E377C2",
+        "#7F7F7F",
+        "#BCBD22",
+        "#17BECF",
+        # Classic single-letter Matplotlib defaults ('b', 'g', 'r', 'c', 'm', 'y', 'k')
+        "#0000FF",
+        "#008000",
+        "#FF0000",
+        "#00BFBF",
+        "#BF00BF",
+        "#BFBF00",
+        "#000000",
+        # Seaborn deep palette
+        "#4C72B0",
+        "#DD8452",
+        "#55A868",
+        "#C44E52",
+        "#8172B3",
+        "#937860",
+        "#DA8BC3",
+        "#8C8C8C",
+        "#CCB974",
+        "#64B5CD",
+        # Plotly default colorway
+        "#636EFA",
+        "#EF553B",
+        "#00CC96",
+        "#AB63FA",
+        "#FFA15A",
+        "#19D3F3",
+        "#FF6692",
+        "#B6E880",
+        "#FF97FF",
+        "#FECB52",
+        # Vega / Altair tableau10 default
+        "#4C78A8",
+        "#F58518",
+        "#E45756",
+        "#72B7B2",
+        "#54A24B",
+        "#EECA3B",
+        "#B279A2",
+        "#FF9DA6",
+        "#9D755D",
+        "#BAB0AC",
+        # Bokeh default blue
+        "#1F77B4",
+    }
+)
+
+
+def is_default_library_color(hex_color: str) -> bool:
+    """Return True if ``hex_color`` matches a known plotting library default cycle color."""
+    normalized = hex_color.strip().upper()
+    return normalized in DEFAULT_LIBRARY_HEX_COLORS or normalized in SIGNATURE_PALETTE

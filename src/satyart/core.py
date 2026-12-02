@@ -1,0 +1,38 @@
+"""Core public entry point for SatyArt."""
+
+from __future__ import annotations
+
+from typing import Any, overload
+
+from satyart.adapters import get_adapters
+from satyart.detection import resolve_active_chart, select_adapter
+
+
+@overload
+def beautify(target: None = None) -> Any: ...
+
+
+@overload
+def beautify(target: Any) -> Any: ...
+
+
+def beautify(target: Any = None) -> Any:
+    """Transform an existing visualization into SatyArt's signature visual style.
+
+    Parameters
+    ----------
+    target:
+        An existing chart, figure, axes, or visualization object from a supported
+        Python plotting library. When omitted (``None``), SatyArt automatically
+        detects the current active Matplotlib figure if one exists.
+
+    Returns
+    -------
+    Any
+        The beautified visualization object (mutated in-place for imperative backends
+        like Matplotlib, Plotly, Bokeh, and PyECharts; or a styled copy for
+        declarative backends like Altair, HoloViews/hvPlot, and Plotnine).
+    """
+    resolved = resolve_active_chart() if target is None else target
+    adapter = select_adapter(resolved, get_adapters())
+    return adapter.beautify(resolved)

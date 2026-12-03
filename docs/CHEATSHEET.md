@@ -5,9 +5,9 @@ Always import directly without aliases: `import satyart`
 ## Install
 
 ```bash
-pip install satyart          # After PyPI publication
-pip install .                # Local source install
-pip install ".[export]"      # With optional static exporters (pillow, kaleido, vl-convert-python)
+pip install satyart          # Core package from PyPI (zero mandatory dependencies)
+pip install "satyart[export]"  # With optional static exporters (pillow, kaleido, vl-convert-python)
+pip install "satyart[all]"     # With all supported plotting backends and exporters
 ```
 
 ## Public API

@@ -2,7 +2,7 @@
 
 All notable changes to **SatyArt** (`satyart`) will be documented in this file.
 
-## [0.1.0] — Release Ready (Unreleased on PyPI)
+## [0.1.0]
 
 ### Added
 - **Public API:**

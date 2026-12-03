@@ -6,7 +6,13 @@ SatyArt formats and exports charts you have already created using your preferred
 
 ## 1. Install & Import
 
-> `pip install satyart` becomes available after PyPI publication. Until then, install from a local repository clone with `pip install .` (or `pip install ".[export]"` for optional static image/vector exporters).
+Install SatyArt from [PyPI](https://pypi.org/project/satyart/):
+
+```bash
+pip install satyart
+```
+
+For optional static image/vector exporters (`pillow`, `kaleido`, `vl-convert-python`), run `pip install "satyart[export]"` (or `pip install "satyart[all]"` for all supported optional backends). You can also run the quick-start notebook interactively via [Open in Colab](https://colab.research.google.com/github/satyearth/satyart/blob/main/examples/satyart.ipynb).
 
 Always import directly without an alias:
 

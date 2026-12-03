@@ -2,20 +2,19 @@
 
 **One Line. Beautiful Charts.**
 
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/satyearth/satyart/blob/main/examples/satyart.ipynb)
+
 SatyArt turns existing Python charts into clean, cohesive visualizations and exports them across image, vector, and HTML formats without modifying your data or analytical meaning.
 
 ---
 
 ## Installation
 
-> **PyPI status:** PyPI release is pending (`pip install satyart` works once published). For now, install from a local clone:
-
 ```bash
-pip install satyart   # Available after PyPI publication
-pip install .         # Current local source install
+pip install satyart
 ```
 
-Core `satyart` has zero mandatory runtime dependencies and runs locally with zero telemetry.
+Install from [PyPI](https://pypi.org/project/satyart/). Optional extras are available for static export engines (`pip install "satyart[export]"`) and plotting backends (`pip install "satyart[all]"`). Core `satyart` has zero mandatory runtime dependencies and runs locally with zero telemetry.
 
 ---
 
@@ -87,7 +86,8 @@ Support covers verified chart types and library versions; see [Compatibility Mat
 - [User Guide](docs/USAGE.md) — Complete SatyArt workflow across all 16 libraries
 - [Quick Reference Cheat Sheet](docs/CHEATSHEET.md) — Every SatyArt command on one page
 - [API Reference](docs/API.md) — Full signatures, parameters, return values, and exceptions
-- [Interactive Tutorial](examples/SatyArt_Tutorial.ipynb) — Short Jupyter/Colab quick-start notebook
+- [Interactive Tutorial](examples/satyart.ipynb) ([Open in Colab](https://colab.research.google.com/github/satyearth/satyart/blob/main/examples/satyart.ipynb)) — Short Jupyter/Colab quick-start notebook
+- [PyPI Package](https://pypi.org/project/satyart/) — Official Python Package Index distribution page
 - [Compatibility Matrix](docs/COMPATIBILITY.md) & [Export Compatibility](docs/EXPORT_COMPATIBILITY.md) — Supported environments, formats, and backend notes
 - [Changelog](CHANGELOG.md)
 

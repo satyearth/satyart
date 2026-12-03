@@ -99,6 +99,11 @@ def test_plotly_charts_both_styles_switching_and_interactivity() -> None:
     with pytest.raises(EmptyChartError):
         satyart.beautify(go.Figure())
 
+    compact_px = px.bar(df, x="Month", y="A", title="Compact Plotly")
+    compact_px.update_layout(width=480, height=320)
+    assert satyart.beautify(compact_px, style="premium") is compact_px
+    assert compact_px.layout.legend.itemwidth == 30
+
 
 def test_altair_charts_both_styles_and_switching() -> None:
     df = pd.DataFrame(

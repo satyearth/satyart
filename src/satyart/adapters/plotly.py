@@ -201,7 +201,7 @@ class PlotlyAdapter(BackendAdapter):
                 borderwidth=0,
                 itemsizing="constant",
                 tracegroupgap=4 if is_compact else 8,
-                itemwidth=28 if is_compact else 30,
+                itemwidth=30,
                 font=dict(
                     family=body_font,
                     size=legend_size,

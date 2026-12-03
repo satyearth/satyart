@@ -120,9 +120,12 @@ Notes: `transparent=True` is supported for `png`, `webp`, `svg`, and `pdf`, and 
 
 ---
 
-## Documentation
+## Documentation & Learning
 
-- [Public API Reference](docs/API.md) — Signatures, arguments, return values, and exception hierarchy for `satyart.beautify()` and `satyart.export()`
+- [Complete User Guide](docs/USAGE.md) — Step-by-step guide covering installation, `beautify()`, `export()`, all 16 libraries, chart types, troubleshooting, and best practices
+- [Public API Reference](docs/API.md) — Complete signatures, parameters, return values, and exception hierarchy for `satyart.beautify()` and `satyart.export()`
+- [Quick Reference Cheat Sheet](docs/CHEATSHEET.md) — One-page summary of installation, API flags, supported backends, export formats, and error fixes
+- [Interactive Jupyter Tutorial](examples/SatyArt_Tutorial.ipynb) — Executable Jupyter / Google Colab notebook walking through styles, exports, chart types, and all 16 ecosystems
 - [Compatibility Matrix](docs/COMPATIBILITY.md) — Verified Python environments (`3.12` and `3.14`), library coverage, and chart-level status
 - [Export Compatibility](docs/EXPORT_COMPATIBILITY.md) — Detailed format matrix, font embedding, DPI scaling, and optional dependencies
 - [Technical Blueprint](docs/BLUEPRINT.md) — Adapter architecture, lazy imports, and design module layout

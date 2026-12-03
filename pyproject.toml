@@ -5,14 +5,14 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "satyart"
 version = "0.1.0"
-description = "One Line. Beautiful Charts. Universal chart beautification for Python visualization libraries."
+description = "One Line. Beautiful Charts. Universal chart beautification and export for Python visualization libraries."
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.9"
 authors = [
     {name = "Satyarth Ranjan"}
 ]
-keywords = ["visualization", "charts", "matplotlib", "seaborn", "plotly", "altair", "bokeh", "design"]
+keywords = ["visualization", "charts", "export", "matplotlib", "seaborn", "plotly", "altair", "bokeh", "design", "svg", "pdf"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
@@ -29,6 +29,12 @@ classifiers = [
 ]
 dependencies = []
 
+[project.urls]
+Homepage = "https://github.com/satyearth/satyart"
+Repository = "https://github.com/satyearth/satyart.git"
+Documentation = "https://github.com/satyearth/satyart#readme"
+Issues = "https://github.com/satyearth/satyart/issues"
+
 [project.optional-dependencies]
 matplotlib = ["matplotlib>=3.6"]
 seaborn = ["matplotlib>=3.6", "seaborn>=0.12"]
@@ -39,6 +45,11 @@ bokeh = ["bokeh>=3.0"]
 pyecharts = ["pyecharts>=2.0"]
 holoviews = ["holoviews>=1.16"]
 plotnine = ["plotnine>=0.12"]
+export = [
+    "pillow>=9.0",
+    "kaleido>=0.2.1",
+    "vl-convert-python>=1.3",
+]
 all = [
     "matplotlib>=3.6",
     "seaborn>=0.12",
@@ -50,9 +61,14 @@ all = [
     "holoviews>=1.16",
     "hvplot>=0.9",
     "plotnine>=0.12",
+    "pillow>=9.0",
+    "kaleido>=0.2.1",
+    "vl-convert-python>=1.3",
 ]
 dev = [
     "pytest>=7.0",
+    "build>=1.0",
+    "twine>=5.0",
 ]
 
 [tool.setuptools.packages.find]

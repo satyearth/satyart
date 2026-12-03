@@ -5,7 +5,7 @@
 - **Mission:** Universal Python chart beautification library transforming existing charts across Python plotting ecosystems into consistent, cohesive standalone charts without altering underlying data or analytical meaning.
 - **Public API (Strict):**
   - `satyart.beautify(target=None, style="normal")` — implemented (`"normal"` default; `"premium"` free built-in alternative).
-  - `satyart.export(...)` — **DO NOT implement yet** (future milestone).
+  - `satyart.export(path, fig=None, dpi=300, transparent=False, *, overwrite=True)` — implemented (`png`, `jpg`, `jpeg`, `svg`, `pdf`, `html`, `webp`).
   - Always use `import satyart` (no aliases) in documentation, examples, and tests.
   - Strictly two built-in styles (`"normal"` and `"premium"`). Both are completely free. Do not expose additional styles (`signature`, `editorial`, etc.), custom theme builders, subscriptions, telemetry, cloud calls, or runtime font downloads.
 
@@ -18,9 +18,10 @@
 
 ## Architecture Rules
 - **Source Layout (`src/`):**
-  - `src/satyart/core.py` — `beautify(target=None, style="normal")` public entry point.
+  - `src/satyart/core.py` — `beautify` and `export` core entry points.
+  - `src/satyart/export.py` — centralized export validation, atomic staging writes (`os.replace`), integrity checks, and Raster conversion helper.
   - `src/satyart/detection.py` — safe backend & chart target detection (no blind object scanning).
-  - `src/satyart/exceptions.py` — actionable exceptions (`SatyArtError`, `NoActiveChartError`, `EmptyChartError`, `UnsupportedChartError`, `BackendUnavailableError`, `InvalidStyleError`).
+  - `src/satyart/exceptions.py` — actionable exceptions (`SatyArtError`, `NoActiveChartError`, `EmptyChartError`, `UnsupportedChartError`, `BackendUnavailableError`, `InvalidStyleError`, `ExportError`, `InvalidDestinationError`, `DestinationExistsError`, `UnsupportedFormatError`, `InvalidExportOptionError`, `MissingExportDependencyError`).
   - `src/satyart/design/` — centralized dual-style definitions in `tokens.py`, `palette.py`, `typography.py`.
   - `src/satyart/fonts/` — bundled OFL-1.1 static `.ttf` fonts (`DM Sans`, `Lora`, `Inter`) + license files.
   - `src/satyart/adapters/` — shared `BackendAdapter` interface + `matplotlib.py`, `plotly.py`, `altair.py`, `bokeh.py`, `pyecharts.py`, `holoviews.py`, `plotnine.py`.

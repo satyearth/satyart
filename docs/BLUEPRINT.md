@@ -1,28 +1,28 @@
 # SatyArt Technical Blueprint
 
 ## 1. Overview
-SatyArt (`satyart`) is a universal, local-only Python chart beautification library that applies one of two free, cohesive built-in visual styles (`style="normal"` default, `style="premium"`) across Python visualization ecosystems via `satyart.beautify()`.
+SatyArt (`satyart`) is a universal, local-only Python chart beautification and export library exposing two public APIs (`satyart.beautify()` and `satyart.export()`) across Python visualization ecosystems.
 
 ## 2. Public API Design
 ```python
 import satyart
 
-# Implicit active figure using default normal style (Botanical Terracotta)
-satyart.beautify()
+satyart.beautify()                          # Default 'normal' (Botanical Terracotta)
+satyart.export("chart.png", dpi=300)        # High-resolution PNG via active figure
 
-# Explicit normal style
-satyart.beautify(style="normal")
-
-# Free Premium Editorial style
-satyart.beautify(style="premium")
-
-# Explicit figure / axes / chart object
+satyart.beautify(style="premium")           # Free Premium Editorial style
+satyart.export("chart.pdf")                 # Vector PDF
+satyart.export("chart.png", transparent=True)
 styled = satyart.beautify(fig, style="premium")
+satyart.export("chart.svg", fig=styled)
 ```
 - `beautify(target=None, style="normal")`:
   - Strictly validates `style` (`"normal"` or `"premium"`); raises `InvalidStyleError` for unknown style names or invalid types.
   - When `target is None`, resolves an active, non-empty Matplotlib figure via `matplotlib.pyplot` **only if Matplotlib is already imported and has at least one active figure (`plt.get_fignums()`)**; otherwise raises `NoActiveChartError`.
   - Returns the beautified visualization object (in-place for Matplotlib/Plotly/Bokeh/PyECharts; styled copy for declarative Altair/HoloViews/hvPlot/Plotnine).
+- `export(path, fig=None, dpi=300, transparent=False, *, overwrite=True) -> pathlib.Path`:
+  - Centralizes destination/extension validation, parent directory existence checks, overwrite policy (`overwrite=True` default), `dpi`/`transparent` compatibility validation, lazy optional exporter checks (`kaleido`, `vl-convert-python`, `pillow`, `selenium`), atomic same-directory staging (`os.replace`), and output format integrity validation (`PNG`, `JPG/JPEG`, `WEBP`, `PDF`, `SVG`, `HTML`).
+  - Never auto-beautifies or mutates the caller's source chart and detects closed pyplot figures (`NoActiveChartError`) without breaking headless `Figure()` objects.
 
 ## 3. Centralized Design System (`satyart.design`)
 All tokens, palettes, and typography stacks live centrally in `design/tokens.py`, `design/palette.py`, and `design/typography.py`, matching [references/DESIGN_SPEC.md](../references/DESIGN_SPEC.md):
@@ -41,10 +41,21 @@ Every backend implements `BackendAdapter`:
   5. Record applied `style` in `_satyart_style` / `BeautifiedRegistry` (`weakref.finalize` cleanup to guarantee zero retained figure references).
 
 ## 5. Supported Ecosystems
-- `MatplotlibAdapter`: Matplotlib, Seaborn (`FacetGrid`, `PairGrid`, `JointGrid`, `ClusterGrid`), Pandas `.plot()`, GeoPandas, NetworkX, Yellowbrick, Missingno.
+- `MatplotlibAdapter`: Matplotlib, Seaborn (`FacetGrid`, `PairGrid`, `JointGrid`, `ClusterGrid`), Pandas `.plot()`, GeoPandas (including detached choropleth colorbars), NetworkX, Yellowbrick, Missingno.
 - `PlotlyAdapter`: Plotly Graph Objects & Plotly Express (`Bar`, `Scatter`, `Pie`, `Heatmap`, `Box`, `Violin`, `Histogram`, `Polar`, `3D`, `Treemap`, `Sunburst`, `Funnel`, `Waterfall`, `Sankey`, `Indicator`, facets).
 - `AltairAdapter`: Altair / Vega-Lite charts & compound views, plus Polars `.plot` Altair figures.
 - `BokehAdapter`: Bokeh `Figure` & `LayoutDOM` (`border_radius` tuple outer rounding, dotted grids, tooltips preserved).
 - `PyEChartsAdapter`: PyECharts options transformation (`Bar`, `Line`, `Pie`, `Scatter`, `HeatMap`).
 - `HoloViewsAdapter`: HoloViews & hvPlot objects routed to Bokeh or Matplotlib render hooks.
 - `PlotnineAdapter`: Plotnine `ggplot` theme + manual discrete scales + unmapped geom defaults while preserving `Scales` in-place.
+
+## 6. Export Pipeline (`satyart.export`)
+- **Validation (`satyart.export` module):** Normalizes `str` / `pathlib.Path` destinations, rejects empty/directory/missing-parent destinations (`InvalidDestinationError`), enforces `overwrite=False` guards (`DestinationExistsError`), checks format support per adapter (`UnsupportedFormatError`), validates positive `dpi` and rejects `transparent=True` on opaque `.jpg`/`.jpeg` or `.html` (`InvalidExportOptionError`), and avoids silent auto-beautification of caller objects.
+- **Atomic Writes & Output Integrity:** Exports to a temporary staged path in the target directory, verifies non-empty output and format signatures (`%PDF-`, `\x89PNG`, `\xff\xd8`, `<svg`, `RIFF` WebP, HTML), and atomically swaps via `os.replace`. Raster fallbacks (`JPG/JPEG`, `WEBP` for Altair/Bokeh) convert via lazy Pillow in `convert_png_bytes_to_raster()`.
+- **Backend Export Routing:**
+  - `MatplotlibAdapter` / `PlotnineAdapter`: `png`, `jpg`, `jpeg`, `svg`, `pdf`, `webp` (`svg.fonttype="path"`, `pdf.fonttype=42`, non-mutating figure facecolor/alpha restore on `transparent=True`; `PlotnineAdapter` draws via `_allow_closed=True` and closes temporary figures).
+  - `PlotlyAdapter`: `png`, `jpg`, `jpeg`, `svg`, `pdf`, `webp` (lazy `kaleido`), plus standalone offline `html` (`include_plotlyjs=True`, `full_html=True`).
+  - `AltairAdapter`: `png`, `svg`, `pdf`, `jpg`, `jpeg`, `webp` (lazy `vl-convert-python` + Pillow conversion), plus standalone offline `html`.
+  - `BokehAdapter`: `png`, `jpg`, `jpeg`, `svg`, `webp` (lazy `selenium` + browser driver), plus standalone offline `html` (`INLINE` resources). PDF is explicitly unsupported (`UnsupportedFormatError`).
+  - `PyEChartsAdapter`: standalone `html` via `render()`; static raster/vector formats raise `UnsupportedFormatError`.
+  - `HoloViewsAdapter`: standalone offline `html` (`resources="inline"`), or routes Matplotlib/Bokeh rendered targets to their respective exporters (raising `UnsupportedFormatError` on Bokeh-backed PDF). See [EXPORT_COMPATIBILITY.md](EXPORT_COMPATIBILITY.md).

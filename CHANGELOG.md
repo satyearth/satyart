@@ -1,0 +1,21 @@
+# Changelog
+
+All notable changes to **SatyArt** (`satyart`) will be documented in this file.
+
+## [0.1.0] — Pre-Release Milestone (Unreleased on PyPI)
+
+### Added
+- **Public API:**
+  - `satyart.beautify(target=None, style="normal")`: One-line universal chart beautification across 16 Python visualization libraries (7 adapters) supporting `"normal"` (**Botanical Terracotta**, default) and `"premium"` (**Premium Editorial**, free built-in).
+  - `satyart.export(path, fig=None, dpi=300, transparent=False, *, overwrite=True)`: Unified backend-aware chart export supporting PNG, JPG, JPEG, SVG, PDF, HTML, and WebP with atomic same-directory staging (`os.replace`), path/option validation, closed-figure detection, and non-destructive rendering.
+- **Bundled Typography (`OFL-1.1`):** Offline `DM Sans`, `Lora`, and `Inter` static `.ttf` fonts + license notices under `src/satyart/fonts/`, lazily registered in Matplotlib with zero runtime downloads.
+- **Ecosystem Support (`16` Libraries Verified):**
+  - `MatplotlibAdapter`: Matplotlib, Seaborn, Pandas plotting, NetworkX, GeoPandas, Yellowbrick, Missingno.
+  - `PlotlyAdapter`: Plotly & Plotly Express (`kaleido` static + offline `include_plotlyjs=True` HTML).
+  - `AltairAdapter`: Altair & Polars `.plot` (`vl-convert-python` + offline HTML).
+  - `BokehAdapter`: Bokeh `Figure`/`LayoutDOM` (offline `INLINE` HTML + optional `selenium` static export).
+  - `PyEChartsAdapter`: PyECharts interactive HTML rendering.
+  - `HoloViewsAdapter`: HoloViews & hvPlot routing cleanly to Matplotlib/Bokeh exporters.
+  - `PlotnineAdapter`: Plotnine `ggplot` theme/scales and clean Matplotlib-delegated static/vector export.
+- **Visual Craft & Safeguards:**
+  - Directional outer-corner bar rounding without baseline notches, bounded-only horizontal gauge tracks (`normal`), editorial top rules and direct callouts (`premium`), `TwoSlopeNorm(vcenter=0)` diverging correlation heatmaps + synced GeoPandas colorbars, non-muddy overlapping area washes, borderless compact-figure legends, circular donut legend dots where supported, and strict data/semantic-color/rcParams/GC safety.

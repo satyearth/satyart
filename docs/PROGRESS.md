@@ -1,12 +1,12 @@
 # SatyArt Development Progress
 
 ## Current Status
-- **Active Milestone:** Milestone 7 — Final Approved Dual-Style System (`normal` + `premium`) & Visual Polish Complete (`0.1.0`)
+- **Active Milestone:** Milestone 8 — Export Engine (`satyart.export()`) & `0.1.0` Release Readiness Complete (Not Published to PyPI)
 - **Test Status:**
-  - Python `3.12.16` (`satyart-py312` with all 16 visualization ecosystems): **48 passed, 0 skipped, 0 failed**
-  - Python `3.14.10` (base environment): **42 passed, 6 skipped (optional uninstalled packages on Py 3.14), 0 failed**
-  - Built wheel (`satyart-0.1.0-py3-none-any.whl`, `1,311,117` bytes) tested in clean zero-dependency `venv` and isolated Matplotlib wheel render check: **Passed**
-- **Public API:** `satyart.beautify(target=None, style="normal")` supporting `"normal"` (Botanical Terracotta, default) and `"premium"` (Premium Editorial, free). `satyart.export()` remains deferred to the next milestone.
+  - Python `3.12.16` (`satyart-py312` with all 16 visualization ecosystems): **54 passed, 0 skipped, 0 failed**
+  - Python `3.14.10` (base environment): **48 passed, 6 skipped (optional uninstalled packages on base Py 3.14), 0 failed**; isolated Python `3.14.10` `venv` probe verified all 6 optional packages pass `tests/test_live_optional_ecosystems.py` (**8/8**)
+  - Built wheel (`satyart-0.1.0-py3-none-any.whl`, `1,326,380` bytes, `42` files) + source distribution (`satyart-0.1.0.tar.gz`, `1,337,214` bytes, `63` entries): `twine check dist/*` **PASSED**; clean `--no-deps` `venv` import (`64.71 ms`, zero heavy backends loaded) and isolated `venv` Matplotlib `beautify` + `export` check **PASSED**
+- **Public API:** `satyart.beautify(target=None, style="normal")` and `satyart.export(path, fig=None, dpi=300, transparent=False, *, overwrite=True)` supporting `"normal"` (Botanical Terracotta, default) and `"premium"` (Premium Editorial, free). See [API.md](API.md) and [EXPORT_COMPATIBILITY.md](EXPORT_COMPATIBILITY.md).
 
 ## Completed Milestones
 - [x] **Milestone 1–6 — Initial Dual-Batch Architecture & Cross-Ecosystem Verification:** Core detection, lazy imports, 7 adapters spanning 16 ecosystems, data integrity, idempotency, wheel verification.
@@ -18,5 +18,12 @@
   - Regenerated all before/normal/premium/comparison showcases under `examples/output/` via public `satyart.beautify()` and visually inspected all outputs, including final refinements for non-muddy overlapping area fills (`resolve_area_fill_spec` / `blend_hex`), non-duplicating continuous numerical heatmap colorbars, compact-figure legend readability/spacing, and circular donut legend markers where supported.
   - Cleaned rejected experimental artifacts, audited licensing (`THIRD_PARTY_NOTICES.md`, `OFL-*.txt`) and security, updated all project docs, and verified tests & wheel builds.
 
-## Next Milestone (Out of Current Scope)
-- Implement `satyart.export()` engine when explicitly authorized.
+- [x] **Milestone 8 — Final Export Engine (`satyart.export()`) & Release Readiness (`0.1.0`):**
+  - Implemented centralized export validation, atomic staging writes (`os.replace`), output format verification, raster conversion helpers, and actionable exceptions (`ExportError` hierarchy) in `src/satyart/export.py` and `src/satyart/exceptions.py`.
+  - Implemented export support across all 7 backend adapters (`Matplotlib`, `Plotly` + offline HTML/`kaleido`, `Altair`/`Polars` + `vl-convert-python`, `Bokeh` + offline HTML/`selenium`, `PyECharts` HTML, `Plotnine`, `HoloViews`/`hvPlot`).
+  - Synced detached GeoPandas choropleth colorbars with SatyArt `satyart_normal` / `satyart_premium` colormaps in `MatplotlibAdapter`.
+  - Generated 18 visual export showcases (`examples/output/exports/{normal,premium,interactive}/`) across `PNG`, `PDF`, `SVG`, `HTML` (including `transparent=True`), visually verified raster outputs and file headers.
+  - Updated `pyproject.toml`, built `dist/satyart-0.1.0-py3-none-any.whl` and `dist/satyart-0.1.0.tar.gz`, verified `twine check dist/*` (`PASSED`) and clean-venv installations, ran security/licensing audits, and added [API.md](API.md), [EXPORT_COMPATIBILITY.md](EXPORT_COMPATIBILITY.md), [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md), and [CHANGELOG.md](../CHANGELOG.md).
+
+## Release Guardrail
+- Ready for tagging/publishing only when explicitly requested by the user (currently **NOT** published to PyPI or TestPyPI; repository remains private).

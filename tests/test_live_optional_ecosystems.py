@@ -77,8 +77,10 @@ def test_geopandas_live_both_styles() -> None:
     ax1 = gdf.plot(column="val", legend=True)
     assert satyart.beautify(ax1, style="normal") is ax1
     assert ax1.collections[0].get_cmap().name == "satyart_normal"
+    assert ax1.figure.axes[1].collections[0].get_cmap().name == "satyart_normal"
     assert satyart.beautify(ax1, style="premium") is ax1
     assert ax1.collections[0].get_cmap().name == "satyart_premium"
+    assert ax1.figure.axes[1].collections[0].get_cmap().name == "satyart_premium"
 
     ax2 = gdf.plot()
     assert satyart.beautify(ax2, style="premium") is ax2

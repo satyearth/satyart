@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from satyart.adapters.base import BackendAdapter
@@ -14,7 +15,11 @@ from satyart.design.palette import (
 )
 from satyart.design.tokens import STYLE_TOKENS, StyleName, resolve_style_tokens
 from satyart.design.typography import web_font_family
-from satyart.exceptions import EmptyChartError
+from satyart.exceptions import (
+    EmptyChartError,
+    ExportError,
+    MissingExportDependencyError,
+)
 from satyart.styling import BeautifiedRegistry, has_mro_prefix
 
 _BEAUTIFIED_FIGURES = BeautifiedRegistry()
@@ -88,9 +93,62 @@ class PlotlyAdapter(BackendAdapter):
     """Adapter for Plotly ``Figure`` objects (including Plotly Express)."""
 
     name = "plotly"
+    export_formats = ("png", "jpg", "jpeg", "svg", "pdf", "webp", "html")
 
     def can_handle(self, target: Any) -> bool:
         return has_mro_prefix(target, "plotly.basedatatypes")
+
+    def export(
+        self,
+        target: Any,
+        stage_path: Path,
+        fmt: str,
+        *,
+        dpi: int = 300,
+        transparent: bool = False,
+    ) -> None:
+        traces = list(getattr(target, "data", ()))
+        if not traces:
+            raise EmptyChartError("Cannot export an empty Plotly figure with no traces.")
+
+        if fmt == "html":
+            try:
+                target.write_html(
+                    str(stage_path),
+                    include_plotlyjs=True,
+                    full_html=True,
+                )
+            except Exception as exc:
+                raise ExportError(f"Plotly HTML export failed: {exc}") from exc
+            return
+
+        try:
+            import kaleido  # noqa: F401
+        except ImportError as exc:
+            raise MissingExportDependencyError(
+                f"Exporting Plotly figures to '.{fmt}' requires optional `kaleido`. "
+                "Install via: pip install kaleido"
+            ) from exc
+
+        import plotly.graph_objects as go
+
+        export_fig = go.Figure(target)
+        if transparent:
+            export_fig.update_layout(
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+            )
+
+        scale = 1.0 if fmt in ("svg", "pdf") else max(float(dpi) / 96.0, 0.25)
+        try:
+            export_fig.write_image(str(stage_path), format=fmt, scale=scale)
+        except Exception as exc:
+            msg = str(exc)
+            if any(k in msg.lower() for k in ("kaleido", "chrome", "chromium", "browser", "choreographer")):
+                raise MissingExportDependencyError(
+                    f"Plotly static export to '.{fmt}' requires `kaleido` with a local Chromium/Edge/Chrome browser: {msg}"
+                ) from exc
+            raise ExportError(f"Plotly export to '.{fmt}' failed: {exc}") from exc
 
     def beautify(self, target: Any, style: StyleName = "normal") -> Any:
         tokens = resolve_style_tokens(style)

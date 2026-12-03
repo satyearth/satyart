@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from satyart.adapters.base import BackendAdapter
@@ -13,6 +14,11 @@ from satyart.design.palette import (
 )
 from satyart.design.tokens import STYLE_TOKENS, StyleName, resolve_style_tokens
 from satyart.design.typography import web_font_family
+from satyart.exceptions import (
+    EmptyChartError,
+    ExportError,
+    MissingExportDependencyError,
+)
 from satyart.styling import BeautifiedRegistry, has_mro_prefix
 
 _BEAUTIFIED_PLOTS = BeautifiedRegistry()
@@ -48,11 +54,110 @@ class BokehAdapter(BackendAdapter):
     """Adapter for Bokeh ``Plot`` / ``Figure`` and ``LayoutDOM`` objects."""
 
     name = "bokeh"
+    export_formats = ("png", "jpg", "jpeg", "svg", "webp", "html")
 
     def can_handle(self, target: Any) -> bool:
         return has_mro_prefix(target, "bokeh.models.plots") or has_mro_prefix(
             target, "bokeh.models.layouts"
         )
+
+    def export(
+        self,
+        target: Any,
+        stage_path: Path,
+        fmt: str,
+        *,
+        dpi: int = 300,
+        transparent: bool = False,
+    ) -> None:
+        plots = self._collect_plots(target)
+        if not plots:
+            raise EmptyChartError("Cannot export an empty Bokeh layout with no plots.")
+
+        if fmt == "html":
+            from bokeh.embed import file_html
+            from bokeh.resources import INLINE
+
+            title_text = "SatyArt Chart"
+            first_title = getattr(plots[0], "title", None)
+            if first_title is not None and getattr(first_title, "text", None):
+                title_text = str(first_title.text)
+            try:
+                html_str = file_html(target, INLINE, title_text)
+                stage_path.write_text(html_str, encoding="utf-8")
+            except Exception as exc:
+                raise ExportError(f"Bokeh HTML export failed: {exc}") from exc
+            return
+
+        try:
+            import selenium  # noqa: F401
+        except ImportError as exc:
+            raise MissingExportDependencyError(
+                f"Exporting Bokeh figures to '.{fmt}' requires optional `selenium` "
+                "and a browser webdriver, or use '.html' for native offline interactive export. "
+                "Install selenium via: pip install selenium"
+            ) from exc
+
+        from bokeh.io import export_png, export_svg
+
+        saved_bgs: list[tuple[Any, Any, Any]] = []
+        fallback_bg = "#FFFFFF"
+        try:
+            first_bg = getattr(plots[0], "border_fill_color", None) or getattr(
+                plots[0], "background_fill_color", None
+            )
+            if isinstance(first_bg, str) and first_bg.startswith("#"):
+                fallback_bg = first_bg
+
+            if transparent:
+                for p in plots:
+                    saved_bgs.append((p, p.background_fill_color, p.border_fill_color))
+                    p.background_fill_color = None
+                    p.border_fill_color = None
+
+            if fmt == "svg":
+                svgs = export_svg(target, filename=str(stage_path))
+                if not stage_path.exists() and svgs:
+                    stage_path.write_text(svgs[0], encoding="utf-8")
+            elif fmt == "png":
+                export_png(target, filename=str(stage_path))
+            elif fmt in ("jpg", "jpeg", "webp"):
+                import tempfile
+                from satyart.export import convert_png_bytes_to_raster
+
+                with tempfile.NamedTemporaryFile(
+                    dir=stage_path.parent,
+                    prefix=".satyart_bk_",
+                    suffix=".png",
+                    delete=False,
+                ) as tmp_h:
+                    tmp_png = Path(tmp_h.name)
+                try:
+                    export_png(target, filename=str(tmp_png))
+                    png_bytes = tmp_png.read_bytes()
+                finally:
+                    tmp_png.unlink(missing_ok=True)
+                convert_png_bytes_to_raster(
+                    png_bytes,
+                    stage_path,
+                    fmt,
+                    dpi=dpi,
+                    transparent=transparent,
+                    fallback_bg=fallback_bg,
+                )
+        except MissingExportDependencyError:
+            raise
+        except Exception as exc:
+            msg = str(exc)
+            if any(k in msg.lower() for k in ("webdriver", "geckodriver", "chromedriver", "selenium", "browser")):
+                raise MissingExportDependencyError(
+                    f"Bokeh static export to '.{fmt}' requires an available webdriver for Selenium: {msg}"
+                ) from exc
+            raise ExportError(f"Bokeh export to '.{fmt}' failed: {exc}") from exc
+        finally:
+            for p, bg, border_bg in saved_bgs:
+                p.background_fill_color = bg
+                p.border_fill_color = border_bg
 
     def beautify(self, target: Any, style: StyleName = "normal") -> Any:
         tokens = resolve_style_tokens(style)

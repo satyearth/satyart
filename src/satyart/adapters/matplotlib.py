@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import math
+import sys
 import weakref
+from pathlib import Path
 from typing import Any
 
 from satyart.adapters.base import BackendAdapter
@@ -17,7 +19,13 @@ from satyart.design.palette import (
 )
 from satyart.design.tokens import SatyArtTokens, StyleName, resolve_style_tokens
 from satyart.design.typography import resolve_installed_matplotlib_font
-from satyart.exceptions import EmptyChartError
+from satyart.exceptions import (
+    EmptyChartError,
+    ExportError,
+    MissingExportDependencyError,
+    NoActiveChartError,
+    UnsupportedFormatError,
+)
 from satyart.styling import has_mro_prefix
 
 _DEFAULT_CMAPS = frozenset(
@@ -330,10 +338,26 @@ def _detect_bounded_scale(ax: Any, rects: list[Any]) -> float | None:
     return None
 
 
+def _is_closed_pyplot_figure(fig: Any) -> bool:
+    """Return True if ``fig`` was registered with pyplot and subsequently closed."""
+    pyplot = sys.modules.get("matplotlib.pyplot")
+    if pyplot is None:
+        return False
+    if hasattr(fig, "number"):
+        try:
+            num = fig.number
+        except Exception:
+            return False
+        if isinstance(num, int):
+            return not bool(pyplot.fignum_exists(num))
+    return False
+
+
 class MatplotlibAdapter(BackendAdapter):
     """Adapter for Matplotlib and Matplotlib-backed visualization ecosystems."""
 
     name = "matplotlib"
+    export_formats = ("png", "jpg", "jpeg", "svg", "pdf", "webp")
 
     def can_handle(self, target: Any) -> bool:
         if has_mro_prefix(target, "matplotlib.figure"):
@@ -348,8 +372,7 @@ class MatplotlibAdapter(BackendAdapter):
             return True
         return False
 
-    def beautify(self, target: Any, style: StyleName = "normal") -> Any:
-        tokens = resolve_style_tokens(style)
+    def _resolve_figure(self, target: Any, *, action: str = "beautify") -> tuple[Any, list[Any]]:
         fig = None
         axes: list[Any] = []
 
@@ -358,7 +381,7 @@ class MatplotlibAdapter(BackendAdapter):
             axes = list(fig.get_axes())
             if not axes:
                 raise EmptyChartError(
-                    "Cannot beautify an empty Matplotlib figure with no axes."
+                    f"Cannot {action} an empty Matplotlib figure with no axes."
                 )
         elif has_mro_prefix(target, "matplotlib.axes"):
             axes = [target]
@@ -383,7 +406,89 @@ class MatplotlibAdapter(BackendAdapter):
             fig = axes[0].figure
 
         if fig is None:
-            raise EmptyChartError("No Matplotlib figure resolved for beautification.")
+            raise EmptyChartError(f"No Matplotlib figure resolved for {action}.")
+        return fig, axes
+
+    def export(
+        self,
+        target: Any,
+        stage_path: Path,
+        fmt: str,
+        *,
+        dpi: int = 300,
+        transparent: bool = False,
+        _allow_closed: bool = False,
+    ) -> None:
+        fig, _axes = self._resolve_figure(target, action="export")
+        if not _allow_closed and _is_closed_pyplot_figure(fig):
+            raise NoActiveChartError(
+                "The Matplotlib figure has already been closed and cannot be exported."
+            )
+
+        if fmt in ("jpg", "jpeg", "webp"):
+            try:
+                from PIL import Image  # noqa: F401
+            except ImportError as exc:
+                raise MissingExportDependencyError(
+                    f"Exporting to '.{fmt}' requires optional `pillow`. "
+                    "Install via: pip install pillow"
+                ) from exc
+
+        supported = {k.lower() for k in fig.canvas.get_supported_filetypes()}
+        if fmt not in supported:
+            raise UnsupportedFormatError(
+                f"Active Matplotlib canvas backend does not support exporting '.{fmt}'."
+            )
+
+        import matplotlib as mpl
+
+        fc = fig.get_facecolor()
+        if transparent:
+            facecolor: Any = "none"
+        elif fmt in ("jpg", "jpeg"):
+            try:
+                r, g, b, _ = mpl.colors.to_rgba(fc)
+                facecolor = (r, g, b, 1.0)
+            except Exception:
+                facecolor = "#FFFFFF"
+        else:
+            facecolor = fc
+
+        try:
+            ctx = (
+                mpl.rc_context({"svg.fonttype": "path", "pdf.fonttype": 42})
+                if fmt in ("svg", "pdf")
+                else None
+            )
+            if ctx is not None:
+                with ctx:
+                    fig.savefig(
+                        stage_path,
+                        format=fmt,
+                        dpi=dpi,
+                        transparent=transparent,
+                        facecolor=facecolor,
+                        edgecolor="none",
+                        bbox_inches="tight",
+                        pad_inches=0.14,
+                    )
+            else:
+                fig.savefig(
+                    stage_path,
+                    format=fmt,
+                    dpi=dpi,
+                    transparent=transparent,
+                    facecolor=facecolor,
+                    edgecolor="none",
+                    bbox_inches="tight",
+                    pad_inches=0.14,
+                )
+        except Exception as exc:
+            raise ExportError(f"Matplotlib export to '.{fmt}' failed: {exc}") from exc
+
+    def beautify(self, target: Any, style: StyleName = "normal") -> Any:
+        tokens = resolve_style_tokens(style)
+        fig, axes = self._resolve_figure(target, action="beautify")
 
         # Idempotency check: skip axes already formatted in this exact style
         axes_to_style = [
@@ -609,7 +714,7 @@ class MatplotlibAdapter(BackendAdapter):
             self._style_boxplots(ax, tokens, series_offset)
 
         if chart_info["has_patches_geo"]:
-            self._style_geo_collections(ax, tokens)
+            self._style_geo_collections(ax, tokens, body_fonts=body_fonts)
 
         legend = ax.get_legend()
         if legend is not None:
@@ -1741,7 +1846,13 @@ class MatplotlibAdapter(BackendAdapter):
 
         return 1
 
-    def _style_geo_collections(self, ax: Any, tokens: SatyArtTokens) -> None:
+    def _style_geo_collections(
+        self,
+        ax: Any,
+        tokens: SatyArtTokens,
+        *,
+        body_fonts: list[str] | None = None,
+    ) -> None:
         import matplotlib as mpl
         import matplotlib.collections as mcoll
         import matplotlib.colors as mcolors
@@ -1750,12 +1861,14 @@ class MatplotlibAdapter(BackendAdapter):
             f"satyart_{tokens.name}", list(tokens.heatmap_stops)
         )
         active_default_cmap = mpl.rcParams.get("image.cmap")
+        remapped_colorbar = False
         for pc in ax.collections:
             if isinstance(pc, mcoll.PatchCollection):
                 if pc.get_array() is not None:
                     cname = getattr(pc.get_cmap(), "name", "")
                     if cname in _DEFAULT_CMAPS or cname == active_default_cmap:
                         pc.set_cmap(satyart_seq)
+                        remapped_colorbar = True
                     pc.set_edgecolor(tokens.surface)
                     pc.set_linewidth(0.75)
                 else:
@@ -1764,6 +1877,18 @@ class MatplotlibAdapter(BackendAdapter):
                         pc.set_facecolor(tokens.area_fill_primary)
                         pc.set_edgecolor(tokens.primary)
                         pc.set_linewidth(0.95)
+
+        if remapped_colorbar and ax.figure is not None:
+            fonts = body_fonts or resolve_installed_matplotlib_font(style=tokens.name, role="body")
+            for sib in ax.figure.get_axes():
+                if sib is not ax and sib.get_label() == "<colorbar>":
+                    for item in list(sib.collections) + list(sib.images):
+                        icmap = getattr(getattr(item, "get_cmap", lambda: None)(), "name", "")
+                        if icmap in _DEFAULT_CMAPS or icmap == active_default_cmap:
+                            item.set_cmap(satyart_seq)
+                    self._style_colorbar_axis(sib, tokens, fonts)
+                    setattr(sib, "_satyart_style", tokens.name)
+                    setattr(sib, "_satyart_beautified", True)
 
     def _convert_donut_handle_to_circle(
         self,

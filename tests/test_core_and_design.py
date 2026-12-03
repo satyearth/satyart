@@ -45,15 +45,15 @@ from satyart.exceptions import (
 def test_public_api_surface() -> None:
     assert satyart.__version__ == "0.1.0"
     assert callable(satyart.beautify)
-    assert set(satyart.__all__) == {"beautify", "__version__"}
-    assert not hasattr(satyart, "export")
+    assert callable(satyart.export)
+    assert set(satyart.__all__) == {"beautify", "export", "__version__"}
     assert VALID_STYLES == ("normal", "premium")
 
 
 def test_lazy_imports_do_not_load_plotting_backends() -> None:
     code = (
         "import sys, satyart; "
-        "loaded = [m for m in ('matplotlib', 'seaborn', 'pandas', 'plotly', 'altair', 'bokeh', 'holoviews', 'plotnine', 'pyecharts') if m in sys.modules]; "
+        "loaded = [m for m in ('matplotlib', 'seaborn', 'pandas', 'plotly', 'altair', 'bokeh', 'holoviews', 'plotnine', 'pyecharts', 'PIL', 'kaleido', 'vl_convert') if m in sys.modules]; "
         "assert not loaded, f'Eagerly imported: {loaded}'"
     )
     proc = subprocess.run(

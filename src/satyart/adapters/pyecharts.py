@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from satyart.adapters.base import BackendAdapter
 from satyart.design.tokens import STYLE_TOKENS, StyleName, resolve_style_tokens
 from satyart.design.typography import web_font_family
+from satyart.exceptions import ExportError
 from satyart.styling import BeautifiedRegistry, has_mro_prefix
 
 _BEAUTIFIED_PYECHARTS = BeautifiedRegistry()
@@ -48,6 +50,7 @@ class PyEChartsAdapter(BackendAdapter):
     """Adapter for PyECharts chart objects."""
 
     name = "pyecharts"
+    export_formats = ("html",)
 
     def can_handle(self, target: Any) -> bool:
         return (
@@ -55,6 +58,20 @@ class PyEChartsAdapter(BackendAdapter):
             and hasattr(target, "options")
             and isinstance(target.options, dict)
         )
+
+    def export(
+        self,
+        target: Any,
+        stage_path: Path,
+        fmt: str,
+        *,
+        dpi: int = 300,
+        transparent: bool = False,
+    ) -> None:
+        try:
+            target.render(path=str(stage_path))
+        except Exception as exc:
+            raise ExportError(f"PyECharts HTML export failed: {exc}") from exc
 
     def beautify(self, target: Any, style: StyleName = "normal") -> Any:
         tokens = resolve_style_tokens(style)

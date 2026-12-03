@@ -11,6 +11,7 @@ from satyart.design.palette import (
     hex_to_rgba,
     is_default_library_color,
     remap_default_library_color,
+    resolve_area_fill_spec,
     rgba_to_hex,
     series_color,
 )
@@ -30,6 +31,19 @@ _DEFAULT_CMAPS = frozenset(
         "mako",
         "Blues",
         "Purples",
+        "Greens",
+        "Oranges",
+        "Reds",
+        "Greys",
+        "YlGnBu",
+        "YlOrRd",
+        "OrRd",
+        "PuBu",
+        "BuPu",
+        "GnBu",
+        "crest",
+        "flare",
+        "turbo",
         "jet",
         "hot",
         "satyart_normal",
@@ -49,6 +63,12 @@ _DIVERGING_CMAPS = frozenset(
         "icefire",
         "PiYG",
         "PRGn",
+        "BrBG",
+        "PuOr",
+        "RdGy",
+        "RdYlBu",
+        "RdYlGn",
+        "Spectral",
         "satyart_normal_diverging",
         "satyart_premium_diverging",
         "satyart_diverging",
@@ -398,13 +418,15 @@ class MatplotlibAdapter(BackendAdapter):
                 title_fonts=title_fonts,
                 body_fonts=body_fonts,
                 series_offset=series_offset,
+                colorbar_axes=colorbar_axes,
             )
             bbox_series_counter[slot_key] = series_offset + max(used, 1)
             setattr(ax, "_satyart_style", tokens.name)
             setattr(ax, "_satyart_beautified", True)
 
+        all_axes = list(fig.get_axes())
         if getattr(fig, "_satyart_style", None) != tokens.name:
-            self._finalize_layout(fig, axes)
+            self._finalize_layout(fig, all_axes, colorbar_axes=colorbar_axes)
         setattr(fig, "_satyart_style", tokens.name)
         setattr(fig, "_satyart_beautified", True)
         return target
@@ -457,8 +479,11 @@ class MatplotlibAdapter(BackendAdapter):
         ax: Any,
         tokens: SatyArtTokens,
         body_fonts: list[str],
+        colorbar: Any | None = None,
     ) -> None:
         ax.set_facecolor(tokens.surface)
+        if colorbar is not None and getattr(colorbar, "outline", None) is not None:
+            colorbar.outline.set_visible(False)
         for spine in ax.spines.values():
             spine.set_visible(False)
         ax.tick_params(
@@ -466,7 +491,7 @@ class MatplotlibAdapter(BackendAdapter):
             which="both",
             length=0,
             colors=tokens.text_secondary,
-            labelsize=tokens.tick_size_pt,
+            labelsize=max(tokens.tick_size_pt - 0.3, 7.6),
             pad=5,
         )
         for lbl in ax.get_xticklabels() + ax.get_yticklabels():
@@ -486,6 +511,7 @@ class MatplotlibAdapter(BackendAdapter):
         title_fonts: list[str],
         body_fonts: list[str],
         series_offset: int = 0,
+        colorbar_axes: set[Any] | None = None,
     ) -> int:
         ax.set_facecolor(tokens.surface)
 
@@ -546,7 +572,12 @@ class MatplotlibAdapter(BackendAdapter):
             )
 
         if chart_info["has_heatmap"] or chart_info["colormapped_polys"] or chart_info["contour_sets"]:
-            series_used += self._style_heatmaps(ax, tokens, body_fonts)
+            series_used += self._style_heatmaps(
+                ax,
+                tokens,
+                body_fonts,
+                colorbar_axes=colorbar_axes,
+            )
 
         if chart_info["has_network"]:
             series_used += self._style_network(ax, tokens, title_fonts)
@@ -583,7 +614,12 @@ class MatplotlibAdapter(BackendAdapter):
         legend = ax.get_legend()
         if legend is not None:
             self._style_legend(
-                legend, ax=ax, tokens=tokens, body_fonts=body_fonts, series_offset=series_offset
+                legend,
+                ax=ax,
+                tokens=tokens,
+                body_fonts=body_fonts,
+                series_offset=series_offset,
+                is_donut=bool(chart_info["has_donut"]),
             )
 
         return max(series_used, 1)
@@ -1063,6 +1099,8 @@ class MatplotlibAdapter(BackendAdapter):
                 line.set_linewidth(tokens.line_width_pt)
             line.set_solid_capstyle("round")
             line.set_solid_joinstyle("round")
+            if info["has_areas"]:
+                line.set_zorder(max(float(line.get_zorder()), 2.6))
 
             marker = line.get_marker()
             has_marker = marker not in ("None", "none", "", None)
@@ -1238,6 +1276,25 @@ class MatplotlibAdapter(BackendAdapter):
                     arrow.set_facecolor(col)
                     arrow.set_edgecolor(col)
 
+    def _is_stacked_area_polys(self, poly_colls: list[Any]) -> bool:
+        """Return True if multi-series PolyCollections form non-overlapping stacked bands."""
+        if len(poly_colls) < 2:
+            return False
+        import numpy as np
+
+        for pc in poly_colls[1:]:
+            paths = pc.get_paths()
+            if not paths:
+                continue
+            verts = paths[0].vertices
+            if len(verts) < 6:
+                continue
+            ys = np.asarray(verts[:-1, 1], dtype=float)
+            zero_frac = float((np.abs(ys) <= 1e-6).mean())
+            if float(ys.min()) > 1e-6 or zero_frac < 0.25:
+                return True
+        return False
+
     def _style_area_collections(
         self,
         ax: Any,
@@ -1251,47 +1308,92 @@ class MatplotlibAdapter(BackendAdapter):
             for c in ax.collections
             if isinstance(c, mcoll.PolyCollection) and c.get_array() is None
         ]
+        if not poly_colls:
+            return
+
         lines = [ln for ln in ax.lines if not getattr(ln, "_satyart_added", False)]
+        is_stacked = self._is_stacked_area_polys(poly_colls)
+        non_rect_count = sum(
+            0
+            if (pc.get_paths() and all(len(p.vertices) == 5 for p in pc.get_paths()))
+            else 1
+            for pc in poly_colls
+        )
+        is_overlapping_area = non_rect_count >= 2 and not is_stacked
+
         for idx, pc in enumerate(poly_colls):
             fcs = pc.get_facecolor()
+            was_auto = getattr(pc, "_satyart_auto_fill", False)
             default_fc = len(fcs) == 0 or all(_is_default_or_unassigned(fc) for fc in fcs)
             is_rect_block = (
                 all(len(p.vertices) == 5 for p in pc.get_paths())
                 if pc.get_paths()
                 else False
             )
-            if default_fc:
-                if fcs is not None and len(fcs):
+
+            if was_auto or default_fc:
+                if was_auto:
+                    logical_idx = getattr(pc, "_satyart_series_idx", idx)
+                    base_hex = series_color(series_offset + logical_idx, style=tokens.name)
+                elif fcs is not None and len(fcs):
                     base_hex = _remap_color(
                         fcs[0], offset=series_offset, fallback_idx=idx, style=tokens.name
                     )
+                    setattr(pc, "_satyart_series_idx", idx)
                 elif idx < len(lines):
                     base_hex = _color_to_hex(lines[idx].get_color()) or series_color(
                         series_offset + idx, style=tokens.name
                     )
+                    setattr(pc, "_satyart_series_idx", idx)
                 else:
                     base_hex = series_color(series_offset + idx, style=tokens.name)
-
-                is_kde_fill = (
-                    not lines
-                    and not is_rect_block
-                    and len(poly_colls) <= 6
-                    and pc.get_edgecolor() is not None
-                    and len(pc.get_edgecolor()) > 0
+                    setattr(pc, "_satyart_series_idx", idx)
+                setattr(pc, "_satyart_auto_fill", True)
+            else:
+                base_hex = getattr(pc, "_satyart_base_color", None) or (
+                    _color_to_hex(fcs[0]) if fcs is not None and len(fcs) else None
                 )
-                if is_kde_fill:
-                    pc.set_facecolor(hex_to_rgba(base_hex, 0.22))
-                    pc.set_edgecolor(base_hex)
-                    pc.set_linewidth(2.0)
-                else:
-                    alpha = (
-                        tokens.area_fill_alpha
-                        if lines
-                        else (0.90 if is_rect_block else 0.80)
-                    )
-                    pc.set_facecolor(hex_to_rgba(base_hex, alpha))
-                    pc.set_edgecolor(tokens.surface if is_rect_block else "none")
-            elif pc.get_alpha() is None and lines:
+
+            if base_hex is not None:
+                setattr(pc, "_satyart_base_color", base_hex)
+                setattr(pc, "_satyart_series_color", base_hex)
+
+            is_kde_fill = (
+                not lines
+                and not is_rect_block
+                and not is_stacked
+                and len(poly_colls) <= 6
+                and pc.get_edgecolor() is not None
+                and len(pc.get_edgecolor()) > 0
+            )
+            if is_kde_fill and base_hex is not None:
+                kde_alpha = 0.13 if tokens.name == "normal" else 0.12
+                pc.set_alpha(None)
+                pc.set_facecolor(hex_to_rgba(base_hex, kde_alpha))
+                pc.set_edgecolor(base_hex)
+                pc.set_linewidth(2.0)
+            elif is_rect_block and base_hex is not None:
+                pc.set_alpha(None)
+                pc.set_facecolor(hex_to_rgba(base_hex, 0.90))
+                pc.set_edgecolor(tokens.surface)
+            elif is_stacked and base_hex is not None:
+                pc.set_alpha(None)
+                pc.set_facecolor(hex_to_rgba(base_hex, 0.84))
+                pc.set_edgecolor(tokens.surface)
+                pc.set_linewidth(1.1)
+            elif base_hex is not None:
+                fill_hex, fill_alpha = resolve_area_fill_spec(
+                    base_hex,
+                    tokens.surface,
+                    series_index=idx,
+                    overlapping=is_overlapping_area,
+                    base_alpha=tokens.area_fill_alpha,
+                )
+                pc.set_alpha(None)
+                pc.set_facecolor(hex_to_rgba(fill_hex, fill_alpha))
+                pc.set_edgecolor("none")
+                pc.set_zorder(max(float(pc.get_zorder()), 1.4) + idx * 0.05)
+            elif lines:
                 pc.set_alpha(tokens.area_fill_alpha)
 
     def _style_pies_and_donuts(
@@ -1367,11 +1469,44 @@ class MatplotlibAdapter(BackendAdapter):
             styled += 1
         return styled
 
+    def _is_2d_numeric_scalar_array(self, arr: Any) -> bool:
+        """Return True if ``arr`` is a 2D numeric scalar grid (not RGB/RGBA or binary mask)."""
+        if arr is None:
+            return False
+        import numpy as np
+
+        np_arr = np.asarray(arr)
+        if np_arr.ndim != 2 or np_arr.size < 4:
+            return False
+        if np.issubdtype(np_arr.dtype, np.bool_):
+            return False
+        return bool(np.issubdtype(np_arr.dtype, np.number))
+
+    def _has_existing_colorbar(
+        self,
+        ax: Any,
+        colorbar_axes: set[Any] | None = None,
+    ) -> bool:
+        """Return True if ``ax`` or any of its mappables already owns a colorbar."""
+        if getattr(ax, "_satyart_added_colorbar", None) is not None:
+            return True
+        for item in list(ax.collections) + list(ax.images):
+            if getattr(item, "colorbar", None) is not None:
+                return True
+        if colorbar_axes:
+            for cb_ax in colorbar_axes:
+                for mappable in list(ax.collections) + list(ax.images):
+                    cb = getattr(mappable, "colorbar", None)
+                    if cb is not None and getattr(cb, "ax", None) is cb_ax:
+                        return True
+        return False
+
     def _style_heatmaps(
         self,
         ax: Any,
         tokens: SatyArtTokens,
         body_fonts: list[str],
+        colorbar_axes: set[Any] | None = None,
     ) -> int:
         import matplotlib as mpl
         import matplotlib.collections as mcoll
@@ -1384,14 +1519,20 @@ class MatplotlibAdapter(BackendAdapter):
             f"satyart_{tokens.name}_diverging", list(tokens.diverging_stops)
         )
 
-        mappables = (
-            [c for c in ax.collections if isinstance(c, mcoll.QuadMesh)]
-            + [c for c in ax.collections if isinstance(c, mcoll.PolyCollection) and c.get_array() is not None]
-            + [c for c in ax.collections if has_mro_prefix(c, "matplotlib.contour") and getattr(c, "filled", True)]
-            + list(ax.images)
-        )
+        quad_meshes = [c for c in ax.collections if isinstance(c, mcoll.QuadMesh)]
+        poly_arrays = [
+            c for c in ax.collections if isinstance(c, mcoll.PolyCollection) and c.get_array() is not None
+        ]
+        contours = [
+            c
+            for c in ax.collections
+            if has_mro_prefix(c, "matplotlib.contour") and getattr(c, "filled", True)
+        ]
+        images = list(ax.images)
+        mappables = quad_meshes + poly_arrays + contours + images
 
         active_default_cmap = mpl.rcParams.get("image.cmap")
+        primary_scalar_mappable = None
         for m in mappables:
             cmap = m.get_cmap()
             cmap_name = getattr(cmap, "name", "")
@@ -1463,6 +1604,52 @@ class MatplotlibAdapter(BackendAdapter):
                                 txt.set_color("#FFFFFF" if lum < 0.62 else tokens.text_primary)
                     except Exception:
                         pass
+
+            existing_cb = getattr(m, "colorbar", None)
+            if existing_cb is not None:
+                try:
+                    existing_cb.update_normal(m)
+                except Exception:
+                    pass
+                cb_ax = getattr(existing_cb, "ax", None)
+                if cb_ax is not None:
+                    self._style_colorbar_axis(cb_ax, tokens, body_fonts, colorbar=existing_cb)
+                    setattr(cb_ax, "_satyart_style", tokens.name)
+                    setattr(cb_ax, "_satyart_beautified", True)
+            elif primary_scalar_mappable is None:
+                is_scalar_heatmap = (
+                    isinstance(m, mcoll.QuadMesh)
+                    or m in poly_arrays
+                    or m in contours
+                    or (m in images and self._is_2d_numeric_scalar_array(m.get_array()))
+                )
+                if is_scalar_heatmap and m.get_array() is not None:
+                    primary_scalar_mappable = m
+
+        if (
+            primary_scalar_mappable is not None
+            and ax.figure is not None
+            and not self._has_existing_colorbar(ax, colorbar_axes)
+        ):
+            try:
+                cb = ax.figure.colorbar(
+                    primary_scalar_mappable,
+                    ax=ax,
+                    fraction=0.044,
+                    pad=0.03,
+                    aspect=22,
+                )
+                setattr(cb, "_satyart_added", True)
+                setattr(ax, "_satyart_added_colorbar", cb)
+                if getattr(cb, "ax", None) is not None:
+                    setattr(cb.ax, "_satyart_added", True)
+                    setattr(cb.ax, "_satyart_style", tokens.name)
+                    setattr(cb.ax, "_satyart_beautified", True)
+                    if colorbar_axes is not None:
+                        colorbar_axes.add(cb.ax)
+                    self._style_colorbar_axis(cb.ax, tokens, body_fonts, colorbar=cb)
+            except Exception:
+                pass
 
         return len(mappables)
 
@@ -1578,6 +1765,129 @@ class MatplotlibAdapter(BackendAdapter):
                         pc.set_edgecolor(tokens.primary)
                         pc.set_linewidth(0.95)
 
+    def _convert_donut_handle_to_circle(
+        self,
+        legend: Any,
+        handle_idx: int,
+        old_handle: Any,
+        *,
+        color: Any,
+        dot_radius_pt: float,
+    ) -> Any:
+        """Replace a flat rectangular legend patch with a circular dot in-place."""
+        import matplotlib.patches as mpatches
+        from matplotlib.offsetbox import DrawingArea
+
+        box_side = max(dot_radius_pt * 2.4, 9.6)
+
+        def _walk_and_replace(node: Any) -> Any:
+            if isinstance(node, DrawingArea):
+                for child in list(node.get_children()):
+                    if child is old_handle:
+                        child.set_visible(False)
+                        node.width = box_side
+                        node.height = box_side
+                        circle = mpatches.Circle(
+                            (box_side * 0.5, box_side * 0.5),
+                            radius=dot_radius_pt,
+                            facecolor=color,
+                            edgecolor="none",
+                        )
+                        setattr(circle, "_satyart_donut_dot", True)
+                        node.add_artist(circle)
+                        return circle
+            elif hasattr(node, "get_children"):
+                for sub in node.get_children():
+                    found = _walk_and_replace(sub)
+                    if found is not None:
+                        return found
+            return None
+
+        if getattr(old_handle, "_satyart_donut_dot", False):
+            old_handle.set_radius(dot_radius_pt)
+            old_handle.set_facecolor(color)
+            old_handle.set_edgecolor("none")
+            return old_handle
+
+        legend_box = getattr(legend, "_legend_box", None)
+        if legend_box is None:
+            return old_handle
+        new_circle = _walk_and_replace(legend_box)
+        if new_circle is None:
+            return old_handle
+        if hasattr(legend, "legend_handles") and handle_idx < len(legend.legend_handles):
+            legend.legend_handles[handle_idx] = new_circle
+        if hasattr(legend, "legendHandles") and handle_idx < len(legend.legendHandles):
+            legend.legendHandles[handle_idx] = new_circle
+        return new_circle
+
+    def _refine_legend_box(
+        self,
+        legend: Any,
+        *,
+        font_pt: float,
+        is_compact: bool,
+        is_donut: bool,
+        dot_radius_pt: float,
+    ) -> None:
+        """Adjust internal Matplotlib legend packer spacing without changing legend identity."""
+        legend_box = getattr(legend, "_legend_box", None)
+        if legend_box is None:
+            return
+
+        import matplotlib.lines as mlines
+        import matplotlib.patches as mpatches
+        import numpy as np
+        from matplotlib.offsetbox import DrawingArea, HPacker, VPacker
+
+        row_sep = font_pt * (0.52 if is_compact else 0.62)
+        col_sep = font_pt * (0.85 if is_compact else 1.22)
+        handle_text_sep = font_pt * (
+            0.44 if (is_donut or is_compact) else 0.52
+        )
+        dot_box = max(dot_radius_pt * 2.4, 9.6)
+
+        def _walk(node: Any) -> None:
+            if isinstance(node, VPacker):
+                node.sep = row_sep
+            elif isinstance(node, HPacker):
+                children = node.get_children()
+                if children and isinstance(children[0], DrawingArea):
+                    da = children[0]
+                    node.sep = handle_text_sep
+                    artists = list(da.get_children())
+                    if is_donut or any(getattr(a, "_satyart_donut_dot", False) for a in artists):
+                        da.width = dot_box
+                        da.height = dot_box
+                        for a in artists:
+                            if getattr(a, "_satyart_donut_dot", False) and hasattr(a, "center"):
+                                a.center = (dot_box * 0.5, dot_box * 0.5)
+                    elif any(isinstance(a, mlines.Line2D) for a in artists):
+                        old_w = float(da.width or 1.0)
+                        new_w = font_pt * (1.30 if is_compact else 1.48)
+                        scale = new_w / old_w if old_w > 0 else 1.0
+                        da.width = new_w
+                        for a in artists:
+                            if isinstance(a, mlines.Line2D):
+                                xs = np.asarray(a.get_xdata(), dtype=float)
+                                a.set_xdata(xs * scale)
+                    elif any(isinstance(a, mpatches.Rectangle) and a.get_visible() for a in artists):
+                        new_w = font_pt * (1.05 if is_compact else 1.20)
+                        new_h = font_pt * 0.72
+                        da.width = new_w
+                        da.height = max(float(da.height or new_h), new_h)
+                        for a in artists:
+                            if isinstance(a, mpatches.Rectangle) and a.get_visible():
+                                a.set_width(new_w)
+                                a.set_height(new_h)
+                else:
+                    node.sep = col_sep
+            if hasattr(node, "get_children"):
+                for sub in node.get_children():
+                    _walk(sub)
+
+        _walk(legend_box)
+
     def _style_legend(
         self,
         legend: Any,
@@ -1586,6 +1896,7 @@ class MatplotlibAdapter(BackendAdapter):
         body_fonts: list[str],
         ax: Any | None = None,
         series_offset: int = 0,
+        is_donut: bool = False,
     ) -> None:
         import matplotlib.collections as mcoll
         import matplotlib.lines as mlines
@@ -1596,6 +1907,31 @@ class MatplotlibAdapter(BackendAdapter):
         if frame is not None:
             frame.set_facecolor("none")
             frame.set_edgecolor("none")
+
+        is_compact = False
+        fig = getattr(ax, "figure", None) if ax is not None else getattr(legend, "figure", None)
+        if fig is not None:
+            try:
+                fig_w, fig_h = fig.get_size_inches()
+                if ax is not None:
+                    pos = ax.get_position()
+                    ax_w = float(pos.width) * float(fig_w)
+                    ax_h = float(pos.height) * float(fig_h)
+                else:
+                    ax_w, ax_h = float(fig_w), float(fig_h)
+                is_compact = fig_w < 5.6 or fig_h < 3.9 or ax_w < 3.8 or ax_h < 2.9
+            except Exception:
+                is_compact = False
+
+        legend_font_pt = (
+            max(tokens.legend_size_pt - 0.4, 7.9)
+            if is_compact
+            else max(tokens.legend_size_pt, 9.0)
+        )
+        dot_radius_pt = max(
+            tokens.legend_dot_radius_px * (0.86 if is_compact else 0.94),
+            3.4,
+        )
 
         label_colors: dict[str, Any] = {}
         if ax is not None:
@@ -1612,9 +1948,13 @@ class MatplotlibAdapter(BackendAdapter):
             for pc in ax.collections:
                 lbl = pc.get_label()
                 if lbl and not lbl.startswith("_"):
-                    fcs = pc.get_facecolor()
-                    if len(fcs):
-                        label_colors[lbl] = fcs[0]
+                    logical_col = getattr(pc, "_satyart_series_color", None)
+                    if logical_col is not None:
+                        label_colors[lbl] = logical_col
+                    else:
+                        fcs = pc.get_facecolor()
+                        if len(fcs):
+                            label_colors[lbl] = fcs[0]
             for p in ax.patches:
                 if getattr(p, "_satyart_added", False):
                     continue
@@ -1627,12 +1967,16 @@ class MatplotlibAdapter(BackendAdapter):
         for idx, text in enumerate(texts):
             text.set_color(tokens.text_secondary)
             text.set_fontfamily(body_fonts)
-            text.set_fontsize(tokens.legend_size_pt)
+            text.set_fontsize(legend_font_pt)
 
             if idx < len(handles) and handles[idx] is not None:
                 h = handles[idx]
                 lbl = text.get_text()
                 target_col = label_colors.get(lbl)
+                if target_col is None and is_donut and ax is not None:
+                    wedges = [p for p in ax.patches if isinstance(p, mpatches.Wedge)]
+                    if idx < len(wedges):
+                        target_col = wedges[idx].get_facecolor()
                 if target_col is None:
                     if isinstance(h, mlines.Line2D) and _is_default_or_unassigned(h.get_color()):
                         target_col = _remap_color(
@@ -1659,37 +2003,71 @@ class MatplotlibAdapter(BackendAdapter):
                             h.set_markerfacecolor(target_col)
                             h.set_markeredgecolor(tokens.surface)
                     elif isinstance(h, mpatches.Patch):
-                        h.set_facecolor(target_col)
-                        h.set_edgecolor("none")
+                        if is_donut:
+                            self._convert_donut_handle_to_circle(
+                                legend,
+                                idx,
+                                h,
+                                color=target_col,
+                                dot_radius_pt=dot_radius_pt,
+                            )
+                        else:
+                            h.set_facecolor(target_col)
+                            h.set_edgecolor("none")
                     elif isinstance(h, mcoll.PathCollection):
                         h.set_facecolor(target_col)
                         h.set_edgecolor("none")
+                elif is_donut and isinstance(h, mpatches.Patch):
+                    self._convert_donut_handle_to_circle(
+                        legend,
+                        idx,
+                        h,
+                        color=h.get_facecolor(),
+                        dot_radius_pt=dot_radius_pt,
+                    )
 
         title = legend.get_title()
         if title is not None and title.get_text():
             title.set_color(tokens.text_primary)
             title.set_fontfamily(body_fonts)
-            title.set_fontsize(tokens.legend_size_pt)
+            title.set_fontsize(legend_font_pt)
             title.set_fontweight("bold")
 
-    def _finalize_layout(self, fig: Any, axes: list[Any]) -> None:
+        self._refine_legend_box(
+            legend,
+            font_pt=legend_font_pt,
+            is_compact=is_compact,
+            is_donut=is_donut,
+            dot_radius_pt=dot_radius_pt,
+        )
+
+    def _finalize_layout(
+        self,
+        fig: Any,
+        axes: list[Any],
+        colorbar_axes: set[Any] | None = None,
+    ) -> None:
         if fig.get_constrained_layout():
             return
+        cb_set = colorbar_axes or set()
+        non_cb_axes = [ax for ax in axes if ax not in cb_set]
         all_gridspec = all(
             getattr(ax, "get_subplotspec", lambda: None)() is not None
             and getattr(ax, "get_axes_locator", lambda: None)() is None
-            for ax in axes
+            for ax in non_cb_axes
         )
         if (
             all_gridspec
-            and len(axes) <= 4
-            and not any(getattr(ax, "name", "") == "3d" for ax in axes)
+            and len(non_cb_axes) <= 4
+            and not any(getattr(ax, "name", "") == "3d" for ax in non_cb_axes)
         ):
             import warnings
 
             try:
                 with warnings.catch_warnings():
                     warnings.simplefilter("ignore", UserWarning)
-                    fig.tight_layout(pad=1.4)
+                    fig_w, fig_h = fig.get_size_inches()
+                    pad = 1.5 if (fig_w < 5.6 or fig_h < 3.9) else 1.4
+                    fig.tight_layout(pad=pad)
             except Exception:
                 pass

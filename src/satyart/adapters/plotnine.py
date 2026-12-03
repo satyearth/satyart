@@ -73,6 +73,20 @@ class PlotnineAdapter(BackendAdapter):
             ),
             legend_background=p9.element_rect(fill="none", color="none"),
             legend_key=p9.element_rect(fill="none", color="none"),
+            legend_key_size=11,
+            legend_key_spacing_x=10,
+            legend_key_spacing_y=5,
+            legend_title=p9.element_text(
+                family=body_font,
+                color=tokens.text_primary,
+                size=tokens.legend_size_pt,
+                weight="bold",
+            ),
+            legend_text=p9.element_text(
+                family=body_font,
+                color=tokens.text_secondary,
+                size=tokens.legend_size_pt,
+            ),
         )
         styled = copy.deepcopy(target)
         # Drop previously injected SatyArt manual scales in-place to preserve Plotnine's Scales object
@@ -115,6 +129,12 @@ class PlotnineAdapter(BackendAdapter):
             lmap = getattr(layer, "mapping", {}) or {}
             if isinstance(aes_params, dict):
                 gname = type(geom).__name__.lower()
+                if (
+                    ("fill" in mapping or "fill" in lmap)
+                    and any(k in gname for k in ("area", "ribbon", "density"))
+                    and "alpha" not in aes_params
+                ):
+                    aes_params["alpha"] = min(tokens.area_fill_alpha, 0.16)
                 if (
                     "fill" not in mapping
                     and "fill" not in lmap

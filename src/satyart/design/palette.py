@@ -72,6 +72,38 @@ def hex_to_css_rgba(hex_color: str, alpha: float = 1.0) -> str:
     return f"rgba({r}, {g}, {b}, {alpha:.3g})"
 
 
+def blend_hex(fg_hex: str, bg_hex: str, fg_weight: float) -> str:
+    """Linearly blend ``fg_hex`` over ``bg_hex`` and return uppercase ``#RRGGBB``."""
+    w = max(0.0, min(1.0, float(fg_weight)))
+    fr, fg, fb = hex_to_rgb(fg_hex)
+    br, bg, bb = hex_to_rgb(bg_hex)
+    r = max(0, min(255, round(w * fr + (1.0 - w) * br)))
+    g = max(0, min(255, round(w * fg + (1.0 - w) * bg)))
+    b = max(0, min(255, round(w * fb + (1.0 - w) * bb)))
+    return f"#{r:02X}{g:02X}{b:02X}"
+
+
+def resolve_area_fill_spec(
+    base_hex: str,
+    surface_hex: str,
+    *,
+    series_index: int,
+    overlapping: bool,
+    base_alpha: float,
+) -> tuple[str, float]:
+    """Return ``(fill_hex, alpha)`` avoiding muddy pigment cancellation in overlaps.
+
+    When multiple non-stacked area series overlap on the same baseline, layering
+    translucent complementary hues mixes into dull grey-brown mud. Subsequent
+    overlapping series use a light surface-blended wash at higher soft-shield
+    opacity so every series retains a clean hue while curve lines stay crisp above.
+    """
+    if not overlapping or series_index <= 0:
+        return (base_hex, float(base_alpha))
+    tint_weight = min(0.26, max(0.18, float(base_alpha) + 0.02))
+    return (blend_hex(base_hex, surface_hex, tint_weight), 0.85)
+
+
 def rgba_to_hex(rgba: Sequence[float]) -> str:
     """Convert a 0..1 RGB(A) sequence into an uppercase ``#RRGGBB`` hex string."""
     r = max(0, min(255, round(float(rgba[0]) * 255)))

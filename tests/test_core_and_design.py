@@ -19,6 +19,7 @@ from satyart.design import (
     SIGNATURE_PALETTE,
     TOKENS,
     VALID_STYLES,
+    blend_hex,
     get_palette,
     heatmap_palette,
     hex_to_css_rgba,
@@ -27,6 +28,7 @@ from satyart.design import (
     is_default_library_color,
     palette_for,
     remap_default_library_color,
+    resolve_area_fill_spec,
     resolve_style_tokens,
     rgba_to_hex,
     series_color,
@@ -129,6 +131,15 @@ def test_palette_and_cross_style_remapping_helpers() -> None:
     assert is_default_library_color("#1f77b4")
     assert is_default_library_color("#3c3499")
     assert not is_default_library_color("#123456")
+
+    # Blend & overlapping area fill specification helpers
+    assert blend_hex("#000000", "#FFFFFF", 0.5) == "#808080"
+    assert resolve_area_fill_spec("#C85032", "#FAF8F4", series_index=0, overlapping=True, base_alpha=0.20) == ("#C85032", 0.20)
+    wash_hex, wash_alpha = resolve_area_fill_spec(
+        "#1F6E58", "#FAF8F4", series_index=1, overlapping=True, base_alpha=0.20
+    )
+    assert wash_hex != "#1F6E58"
+    assert wash_alpha == 0.85
 
 
 def test_bundled_fonts_register_without_findfont_warnings() -> None:

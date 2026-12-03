@@ -37,7 +37,7 @@ Every backend implements `BackendAdapter`:
   1. Resolve `SatyArtTokens` via `resolve_style_tokens(style)`.
   2. Preserve data arrays, explicit user semantic colors, axis scales, error bars, and interactive handlers.
   3. Strip stale `_satyart_added` helper artists cleanly when switching styles (`normal <-> premium`).
-  4. Apply surface/figure background, typography, dotted grids, anchored zero baselines, directional outer bar corners, heatmap/diverging color scales, and clean borderless legends.
+  4. Apply surface/figure background, typography, dotted grids, anchored zero baselines, directional outer bar corners, surface-tinted non-muddy overlapping area fills (`resolve_area_fill_spec`), non-duplicating heatmap/diverging color scales, clean borderless legends (with compact figure spacing & circular donut legend dots where supported), and bidirectional switching cleanup.
   5. Record applied `style` in `_satyart_style` / `BeautifiedRegistry` (`weakref.finalize` cleanup to guarantee zero retained figure references).
 
 ## 5. Supported Ecosystems

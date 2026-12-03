@@ -3,8 +3,8 @@
 > **Evidence Policy:** Only libraries, styles (`normal`, `premium`), and chart types verified by actual automated test execution and/or real rendering in this repository are marked **Verified**.
 
 ## Verified Environments
-- **Environment A (Primary Full-Ecosystem Environment, `satyart-py312`):** Python `3.12.16` (Windows) — **43 passed, 0 skipped, 0 failed**. Covers all 16 visualization ecosystems across both `style="normal"` and `style="premium"`, style switching, bounded gauge tracks, `TwoSlopeNorm` heatmaps, bundled font checks (`0` findfont warnings), GC weakref cleanup, and visual pixel regressions.
-- **Environment B (Python 3.14 Compatibility Environment):** Python `3.14.10` (Windows) — **37 passed, 6 skipped, 0 failed** (skipped tests correspond strictly to optional libraries not yet installed in Python 3.14: `geopandas`, `yellowbrick`, `missingno`, `pyecharts`, `plotnine`, `polars`).
+- **Environment A (Primary Full-Ecosystem Environment, `satyart-py312`):** Python `3.12.16` (Windows) — **48 passed, 0 skipped, 0 failed**. Covers all 16 visualization ecosystems across both `style="normal"` and `style="premium"`, style switching, bounded gauge tracks, non-muddy overlapping area fills, `TwoSlopeNorm` heatmaps and non-duplicating colorbars, compact-figure legend spacing, circular donut legend markers (where supported), bundled font checks (`0` findfont warnings), GC weakref cleanup, and visual pixel regressions.
+- **Environment B (Python 3.14 Compatibility Environment):** Python `3.14.10` (Windows) — **42 passed, 6 skipped, 0 failed** (skipped tests correspond strictly to optional libraries not yet installed in Python 3.14: `geopandas`, `yellowbrick`, `missingno`, `pyecharts`, `plotnine`, `polars`).
 - **Environment C (Packaging & Clean Zero-Dependency Wheel Check):** Fresh built wheel `satyart-0.1.0-py3-none-any.whl` (`1,311,117` bytes, `41` files including `15` OFL `.ttf` fonts + `3` `OFL-*.txt` notices) installed into a clean `--no-deps` venv (`import satyart` in `~21.7 ms` with zero heavy backends imported) plus isolated installed-wheel Matplotlib rendering verification (`bar_normal` `~261 ms`, `switch_prem` `~92 ms`, `10k_scatter_draw` `~68 ms`).
 
 ---
@@ -51,4 +51,5 @@
 3. Immutable declarative libraries (`Altair`, `HoloViews`, `hvPlot`, `Plotnine`, `Polars`) require re-assigning the return value: `chart = satyart.beautify(chart, style="...")`.
 4. Interactive web backends (`Plotly`, `Altair`, `Bokeh`, `PyECharts`) reference font family stacks via CSS rather than embedding TTF bytes in HTML. When offline fonts are not installed on the viewing browser, standard CSS fallbacks apply.
 5. Subplot-level per-row top rules (`premium`) attach to each subplot's top spine (`ax.spines["top"]`), whereas `Plotly`/`Altair`/`Bokeh` express `premium` primarily through `#F5F3ED`/`#FFFEFB` surfaces, serif headings, indigo/teal/gold/coral palette, dotted grids, and micro-radius geometry.
-6. In `Yellowbrick 1.5`, `ResidualsPlot` fails upstream under `scikit-learn >= 1.6` due to sklearn tag incompatibility.
+6. Circular donut legend markers apply natively in `Matplotlib`, `Altair` (`symbolType="circle"`), and `PyECharts` (`icon="circle"`). `Plotly` `go.Pie` and `Bokeh` `AnnularWedge` render their native square/wedge legend glyphs without injecting synthetic traces or glyphs.
+7. In `Yellowbrick 1.5`, `ResidualsPlot` fails upstream under `scikit-learn >= 1.6` due to sklearn tag incompatibility.

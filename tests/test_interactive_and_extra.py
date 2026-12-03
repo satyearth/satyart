@@ -74,6 +74,17 @@ def test_plotly_charts_both_styles_switching_and_interactivity() -> None:
         hmfig = go.Figure(data=[go.Heatmap(z=[[1, 2], [3, 4]])])
         satyart.beautify(hmfig, style=style)
         assert hmfig.data[0].colorscale[-1][1] == tokens.heatmap_stops[-1]
+        assert hmfig.data[0].colorbar.outlinewidth == 0
+
+        imfig = px.imshow([[1, 2], [3, 4]])
+        satyart.beautify(imfig, style=style)
+        assert imfig.layout.coloraxis.colorscale[-1][1] == tokens.heatmap_stops[-1]
+
+        area_ov = go.Figure()
+        area_ov.add_trace(go.Scatter(x=df["Month"], y=df["A"], fill="tozeroy", name="A"))
+        area_ov.add_trace(go.Scatter(x=df["Month"], y=df["B"], fill="tozeroy", name="B"))
+        satyart.beautify(area_ov, style=style)
+        assert area_ov.data[1].fillcolor.endswith(", 0.85)")
 
     polfig = go.Figure(data=[go.Scatterpolar(r=[1, 2, 3], theta=["A", "B", "C"], fill="toself")])
     satyart.beautify(polfig, style="premium")
@@ -130,6 +141,17 @@ def test_altair_charts_both_styles_and_switching() -> None:
     hspec = satyart.beautify(hchart).to_dict()
     assert hspec["config"]["axisY"]["grid"] is False
 
+    # Compact Altair chart uses unobstructed bottom legend and circular symbols
+    small_donut = (
+        alt.Chart(df)
+        .mark_arc(innerRadius=45)
+        .encode(theta="Value:Q", color="Group:N")
+        .properties(width=280, height=220)
+    )
+    small_spec = satyart.beautify(small_donut, style="premium").to_dict()
+    assert small_spec["config"]["legend"]["symbolType"] == "circle"
+    assert small_spec["config"]["legend"]["orient"] == "bottom"
+
 
 def test_bokeh_figure_layout_switching_and_hover_preservation() -> None:
     hover = HoverTool(tooltips=[("Month", "@x"), ("Val", "@top")])
@@ -162,6 +184,31 @@ def test_bokeh_figure_layout_switching_and_hover_preservation() -> None:
     assert any(isinstance(t, HoverTool) for t in p1.tools)
     assert list(r.data_source.data["top"]) == [40, 65, 52]
 
+    # Bokeh overlapping VArea + continuous Rect ColorBar (no duplicate on re-beautify)
+    from bokeh.models import ColorBar, LinearColorMapper
+    from bokeh.transform import transform as bk_transform
+    from satyart.design.palette import blend_hex
+
+    p_area = bk_figure(width=380, height=280)
+    a1 = p_area.varea(x=[1, 2, 3], y1=[0, 0, 0], y2=[40, 60, 50], legend_label="A")
+    a2 = p_area.varea(x=[1, 2, 3], y1=[0, 0, 0], y2=[20, 35, 30], legend_label="B")
+    satyart.beautify(p_area, style="normal")
+    assert a1.glyph.fill_color == NORMAL_TOKENS.primary
+    assert a2.glyph.fill_alpha == pytest.approx(0.85)
+    assert p_area.legend[0].spacing == 4
+    satyart.beautify(p_area, style="premium")
+    expected_wash = blend_hex(PREMIUM_TOKENS.secondary, PREMIUM_TOKENS.surface, 0.20)
+    assert a2.glyph.fill_color == expected_wash
+
+    p_hm = bk_figure()
+    mapper = LinearColorMapper(palette=["#440154", "#fde725"], low=0, high=10)
+    p_hm.rect(x=[1, 2], y=[1, 2], width=1, height=1, fill_color=bk_transform("val", mapper))
+    satyart.beautify(p_hm, style="normal")
+    satyart.beautify(p_hm, style="premium")
+    cbs = [item for item in p_hm.right if isinstance(item, ColorBar)]
+    assert len(cbs) == 1
+    assert list(cbs[0].color_mapper.palette) == list(PREMIUM_TOKENS.heatmap_stops)
+
 
 def test_pyecharts_duck_typed_contract_both_styles() -> None:
     FakeBar = type("Bar", (), {})
@@ -184,6 +231,20 @@ def test_pyecharts_duck_typed_contract_both_styles() -> None:
     assert chart.options["backgroundColor"] == PREMIUM_TOKENS.surface
     assert chart.options["color"] == list(PREMIUM_TOKENS.series_palette)
     assert chart.options["series"][0]["itemStyle"]["borderRadius"] == [1.5, 1.5, 0, 0]
+    assert chart.options["legend"][0]["icon"] == "circle"
+
+    # PyECharts Pie/Donut enforces circular legend icons even if a default rect icon was present
+    FakePie = type("Pie", (), {})
+    FakePie.__module__ = "pyecharts.charts.basic_charts.pie"
+    pie = FakePie()
+    pie.options = {
+        "legend": [{"icon": "rect", "data": ["A", "B"]}],
+        "series": [{"type": "pie", "radius": ["45%", "70%"], "data": []}],
+    }
+    satyart.beautify(pie, style="normal")
+    assert pie.options["legend"][0]["icon"] == "circle"
+    assert pie.options["legend"][0]["itemWidth"] == 9
+    assert pie.options["legend"][0]["itemHeight"] == 9
 
 
 def test_holoviews_and_hvplot_both_styles() -> None:

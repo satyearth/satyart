@@ -288,3 +288,114 @@ def test_edge_cases_long_labels_log_dates_nan_negative_unicode_and_perf() -> Non
     satyart.beautify(fig_big, style="normal")
     fig_big.canvas.draw()
     assert time.perf_counter() - t0 < 1.5
+
+
+@pytest.mark.parametrize("style", ["normal", "premium"])
+def test_overlapping_area_fills_avoid_mud_and_switch_cleanly(style: str) -> None:
+    import pandas as pd
+
+    tokens = resolve_style_tokens(style)
+    x = np.arange(6)
+    vals_a = [42, 68, 54, 89, 73, 96]
+    vals_b = [26, 44, 38, 57, 49, 64]
+
+    fig, ax = plt.subplots()
+    p1 = ax.fill_between(x, vals_a, alpha=0.35)
+    l1, = ax.plot(x, vals_a, label="Series A")
+    p2 = ax.fill_between(x, vals_b, alpha=0.25)
+    l2, = ax.plot(x, vals_b, label="Series B")
+    satyart.beautify(fig, style=style)
+
+    # Artist-level alpha cleared so overlapping shield alpha applies accurately
+    assert p2.get_alpha() is None
+    assert p1.get_facecolor()[0][3] == pytest.approx(tokens.area_fill_alpha, abs=0.02)
+    assert p2.get_facecolor()[0][3] == pytest.approx(0.85, abs=0.02)
+    # Curve strokes stay strictly above fills
+    assert l1.get_zorder() >= 2.6 and l2.get_zorder() >= 2.6
+    # Second series pastel wash stays cleanly biased toward secondary pigment (green/teal > red)
+    r2, g2, b2, _ = p2.get_facecolor()[0]
+    assert g2 >= r2
+
+    # Switch cleanly to opposite style
+    other = "premium" if style == "normal" else "normal"
+    other_tok = resolve_style_tokens(other)
+    satyart.beautify(fig, style=other)
+    assert rgba_to_hex(mcolors.to_rgba(l2.get_color())) == other_tok.secondary
+    assert p2.get_facecolor()[0][3] == pytest.approx(0.85, abs=0.02)
+
+    # Stacked vs unstacked DataFrame.plot.area preserved cleanly
+    df = pd.DataFrame({"A": [20, 35, 30], "B": [10, 15, 18]})
+    ax_stacked = df.plot.area(stacked=True)
+    satyart.beautify(ax_stacked, style=style)
+    assert ax_stacked.collections[1].get_facecolor()[0][3] == pytest.approx(0.84, abs=0.02)
+
+
+@pytest.mark.parametrize("style", ["normal", "premium"])
+def test_heatmap_colorbar_added_once_and_never_duplicated(style: str) -> None:
+    mat = np.array([[10.0, 25.0, 40.0], [30.0, 55.0, 70.0], [45.0, 80.0, 95.0]])
+
+    # Continuous numerical heatmap without existing colorbar gains exactly one slim colorbar
+    fig, ax = plt.subplots()
+    qm = ax.pcolormesh(mat)
+    satyart.beautify(fig, style=style)
+    assert qm.colorbar is not None
+    assert len(fig.axes) == 2
+
+    # Idempotency and style switch must NOT duplicate colorbars
+    satyart.beautify(fig, style=style)
+    assert len(fig.axes) == 2
+    other = "premium" if style == "normal" else "normal"
+    satyart.beautify(fig, style=other)
+    assert len(fig.axes) == 2
+    assert qm.get_cmap().name == f"satyart_{other}"
+
+    # Existing user colorbar must NEVER be duplicated
+    fig2, ax2 = plt.subplots()
+    im2 = ax2.imshow(mat)
+    fig2.colorbar(im2, ax=ax2)
+    assert len(fig2.axes) == 2
+    satyart.beautify(fig2, style=style)
+    assert len(fig2.axes) == 2
+    satyart.beautify(fig2, style=other)
+    assert len(fig2.axes) == 2
+
+    # RGB 3D images are not treated as continuous numerical heatmaps
+    fig3, ax3 = plt.subplots()
+    ax3.imshow(np.zeros((8, 8, 3), dtype=np.uint8))
+    satyart.beautify(fig3, style=style)
+    assert len(fig3.axes) == 1
+
+
+def test_small_figure_legend_spacing_and_donut_circular_markers() -> None:
+    import matplotlib.patches as mpatches
+
+    # Compact figure legend preserves readability, crisp spacing, and borderless frame
+    fig_s, ax_s = plt.subplots(figsize=(4.4, 3.0))
+    ax_s.plot(["Jan", "Feb", "Mar"], [40, 65, 52], label="Enterprise Direct")
+    ax_s.plot(["Jan", "Feb", "Mar"], [25, 42, 36], label="Self-Serve Organic")
+    leg_s = ax_s.legend(loc="upper left")
+    satyart.beautify(fig_s, style="normal")
+    fig_s.canvas.draw()
+    assert not leg_s.get_frame_on()
+    assert all(t.get_fontsize() >= 7.8 for t in leg_s.get_texts())
+
+    # Donut legend markers use circular dots across both styles
+    fig_d, ax_d = plt.subplots(figsize=(4.8, 3.6))
+    ax_d.pie([42, 29, 29], wedgeprops={"width": 0.32})
+    leg_d = ax_d.legend(["A · 42%", "B · 29%", "C · 29%"], ncol=3)
+    satyart.beautify(fig_d, style="normal")
+    fig_d.canvas.draw()
+    assert all(isinstance(h, mpatches.Circle) for h in leg_d.legend_handles)
+    assert rgba_to_hex(leg_d.legend_handles[0].get_facecolor()) == NORMAL_TOKENS.primary
+
+    satyart.beautify(fig_d, style="premium")
+    fig_d.canvas.draw()
+    assert all(isinstance(h, mpatches.Circle) for h in leg_d.legend_handles)
+    assert rgba_to_hex(leg_d.legend_handles[0].get_facecolor()) == PREMIUM_TOKENS.primary
+
+    # Regular bar chart keeps non-circular swatches
+    fig_b, ax_b = plt.subplots()
+    ax_b.bar([0, 1], [10, 20], label="Bars")
+    leg_b = ax_b.legend()
+    satyart.beautify(fig_b, style="normal")
+    assert not isinstance(leg_b.legend_handles[0], mpatches.Circle)

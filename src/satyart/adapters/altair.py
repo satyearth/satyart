@@ -55,6 +55,19 @@ class AltairAdapter(BackendAdapter):
                     is_horiz_bar = True
 
         show_y_grid = (mark_type not in ("arc", "rect")) and not is_horiz_bar
+        chart_w = getattr(chart, "width", None)
+        chart_h = getattr(chart, "height", None)
+        is_compact = (
+            (isinstance(chart_w, (int, float)) and chart_w <= 360)
+            or (isinstance(chart_h, (int, float)) and chart_h <= 260)
+        )
+        legend_size = max(tokens.legend_size_px - 1, 10) if is_compact else tokens.legend_size_px
+        legend_orient = (
+            "bottom"
+            if (is_compact or mark_type == "arc")
+            else ("top" if tokens.name == "normal" else "top-right")
+        )
+        area_opacity = min(tokens.area_fill_alpha, 0.16) if mark_type == "area" else tokens.area_fill_alpha
 
         chart = (
             chart.configure(
@@ -105,14 +118,21 @@ class AltairAdapter(BackendAdapter):
                 strokeColor=None,
                 fillColor=None,
                 labelFont=body_font,
-                labelFontSize=tokens.legend_size_px,
+                labelFontSize=legend_size,
                 labelColor=tokens.text_secondary,
+                labelLimit=180,
                 titleFont=body_font,
-                titleFontSize=tokens.legend_size_px,
+                titleFontSize=legend_size,
                 titleColor=tokens.text_primary,
+                titlePadding=6,
+                columnPadding=12,
+                rowPadding=6,
+                offset=8,
                 symbolType="circle",
-                symbolSize=76,
-                orient="top" if tokens.name == "normal" else "top-right",
+                symbolSize=68 if is_compact else 76,
+                gradientLength=120,
+                gradientThickness=10,
+                orient=legend_orient,
                 direction="horizontal",
             )
             .configure_range(
@@ -130,7 +150,7 @@ class AltairAdapter(BackendAdapter):
                 color=tokens.primary,
             )
             .configure_area(
-                opacity=tokens.area_fill_alpha,
+                opacity=area_opacity,
                 line={"strokeWidth": tokens.line_width_px, "color": tokens.primary},
                 color=tokens.primary,
             )

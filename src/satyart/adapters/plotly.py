@@ -9,6 +9,7 @@ from satyart.design.palette import (
     hex_to_css_rgba,
     is_default_library_color,
     remap_default_library_color,
+    resolve_area_fill_spec,
     series_color,
 )
 from satyart.design.tokens import STYLE_TOKENS, StyleName, resolve_style_tokens
@@ -20,6 +21,8 @@ _BEAUTIFIED_FIGURES = BeautifiedRegistry()
 
 _SATYART_HEATMAP_STOPS = {
     tuple(col.upper() for col in tok.heatmap_stops) for tok in STYLE_TOKENS.values()
+} | {
+    tuple(col.upper() for col in tok.diverging_stops) for tok in STYLE_TOKENS.values()
 }
 
 
@@ -43,15 +46,33 @@ def _is_default_plotly_color(color: Any) -> bool:
     return False
 
 
-def _is_satyart_colorscale(colorscale: Any) -> bool:
+_DEFAULT_PLOTLY_COLORSCALE_STOPS = frozenset(
+    {
+        "#0D0887",  # Plotly default Plasma start
+        "#F0F921",  # Plotly default Plasma end
+        "#440154",  # Viridis start
+        "#FDE725",  # Viridis end
+        "#000004",  # Inferno/Magma start
+        "#2A788E",
+    }
+)
+
+
+def _is_satyart_or_default_colorscale(colorscale: Any, *, autocolorscale: Any = False) -> bool:
+    if colorscale is None or autocolorscale:
+        return True
     if not isinstance(colorscale, (list, tuple)) or not colorscale:
         return False
     cols = tuple(
-        _normalize_hex(item[1]) or ""
+        (_normalize_hex(item[1]) or str(item[1]).strip().upper())
         for item in colorscale
         if isinstance(item, (list, tuple)) and len(item) == 2
     )
-    return cols in _SATYART_HEATMAP_STOPS
+    if cols in _SATYART_HEATMAP_STOPS:
+        return True
+    if cols and (cols[0] in _DEFAULT_PLOTLY_COLORSCALE_STOPS or cols[-1] in _DEFAULT_PLOTLY_COLORSCALE_STOPS):
+        return True
+    return False
 
 
 def _remap_plotly_color(color: Any, idx: int, style: str) -> str:
@@ -100,6 +121,14 @@ class PlotlyAdapter(BackendAdapter):
         )
 
         # Universal layout styling (preserves user title text, hovermode, and data)
+        fig_w = getattr(target.layout, "width", None)
+        fig_h = getattr(target.layout, "height", None)
+        is_compact = (
+            (isinstance(fig_w, (int, float)) and fig_w <= 520)
+            or (isinstance(fig_h, (int, float)) and fig_h <= 380)
+        )
+        legend_size = max(tokens.legend_size_px - 1, 10) if is_compact else tokens.legend_size_px
+
         target.update_layout(
             paper_bgcolor=tokens.figure_bg,
             plot_bgcolor=tokens.surface,
@@ -112,12 +141,65 @@ class PlotlyAdapter(BackendAdapter):
             legend=dict(
                 bgcolor="rgba(0,0,0,0)",
                 borderwidth=0,
+                itemsizing="constant",
+                tracegroupgap=4 if is_compact else 8,
+                itemwidth=28 if is_compact else 30,
                 font=dict(
                     family=body_font,
-                    size=tokens.legend_size_px,
+                    size=legend_size,
                     color=tokens.text_secondary,
                 ),
             ),
+        )
+
+        satyart_colorscale = [
+            [idx / (len(tokens.heatmap_stops) - 1), col]
+            for idx, col in enumerate(tokens.heatmap_stops)
+        ]
+        satyart_div_colorscale = [
+            [idx / (len(tokens.diverging_stops) - 1), col]
+            for idx, col in enumerate(tokens.diverging_stops)
+        ]
+
+        coloraxis = getattr(target.layout, "coloraxis", None)
+        if coloraxis is not None:
+            ca_cs = getattr(coloraxis, "colorscale", None)
+            if _is_satyart_or_default_colorscale(
+                ca_cs, autocolorscale=getattr(coloraxis, "autocolorscale", False)
+            ):
+                chosen_ca_cs = (
+                    satyart_div_colorscale
+                    if getattr(coloraxis, "cmid", None) == 0
+                    else satyart_colorscale
+                )
+                target.update_layout(
+                    coloraxis=dict(
+                        colorscale=chosen_ca_cs,
+                        autocolorscale=False,
+                        colorbar=dict(
+                            outlinewidth=0,
+                            thickness=12,
+                            len=0.84,
+                            tickfont=dict(
+                                family=body_font,
+                                size=max(tokens.tick_size_px - 1, 10),
+                                color=tokens.text_secondary,
+                            ),
+                        ),
+                    )
+                )
+
+        non_stacked_area_indices = [
+            i
+            for i, t in enumerate(traces)
+            if getattr(t, "type", "") in ("scatter", "scattergl")
+            and getattr(t, "fill", None) in ("tozeroy", "tonexty")
+            and not getattr(t, "stackgroup", None)
+        ]
+        overlapping_tozeroy_count = sum(
+            1
+            for i in non_stacked_area_indices
+            if getattr(traces[i], "fill", None) == "tozeroy"
         )
 
         title_obj = getattr(target.layout, "title", None)
@@ -197,11 +279,7 @@ class PlotlyAdapter(BackendAdapter):
                 )
             )
 
-        satyart_colorscale = [
-            [idx / (len(tokens.heatmap_stops) - 1), col]
-            for idx, col in enumerate(tokens.heatmap_stops)
-        ]
-
+        tozeroy_seen = 0
         for idx, trace in enumerate(traces):
             ttype = getattr(trace, "type", "")
             default_col = series_color(idx, style=tokens.name)
@@ -255,11 +333,26 @@ class PlotlyAdapter(BackendAdapter):
 
                 fill_mode = getattr(trace, "fill", None)
                 cur_fill = getattr(trace, "fillcolor", None)
+                is_stacked_trace = bool(getattr(trace, "stackgroup", None))
                 if fill_mode in ("tozeroy", "tonexty", "toself") and (
                     cur_fill is None or prev_style is not None
                 ):
                     base_hex = chosen if isinstance(chosen, str) and chosen.startswith("#") else default_col
-                    updates["fillcolor"] = hex_to_css_rgba(base_hex, tokens.area_fill_alpha)
+                    if fill_mode == "tozeroy" and not is_stacked_trace:
+                        fill_hex, fill_alpha = resolve_area_fill_spec(
+                            base_hex,
+                            tokens.surface,
+                            series_index=tozeroy_seen,
+                            overlapping=overlapping_tozeroy_count >= 2,
+                            base_alpha=tokens.area_fill_alpha,
+                        )
+                        updates["fillcolor"] = hex_to_css_rgba(fill_hex, fill_alpha)
+                        tozeroy_seen += 1
+                    else:
+                        updates["fillcolor"] = hex_to_css_rgba(
+                            base_hex,
+                            0.72 if is_stacked_trace else tokens.area_fill_alpha,
+                        )
 
                 if updates:
                     trace.update(**updates)
@@ -278,9 +371,26 @@ class PlotlyAdapter(BackendAdapter):
             elif ttype in ("heatmap", "heatmapgl"):
                 cur_cs = getattr(trace, "colorscale", None)
                 updates = {}
-                if cur_cs is None or getattr(trace, "autocolorscale", False) or _is_satyart_colorscale(cur_cs):
-                    updates["colorscale"] = satyart_colorscale
+                if _is_satyart_or_default_colorscale(
+                    cur_cs, autocolorscale=getattr(trace, "autocolorscale", False)
+                ):
+                    updates["colorscale"] = (
+                        satyart_div_colorscale
+                        if getattr(trace, "zmid", None) == 0
+                        else satyart_colorscale
+                    )
                     updates["autocolorscale"] = False
+                if getattr(trace, "coloraxis", None) is None and getattr(trace, "showscale", None) is not False:
+                    updates["colorbar"] = dict(
+                        outlinewidth=0,
+                        thickness=12,
+                        len=0.84,
+                        tickfont=dict(
+                            family=body_font,
+                            size=max(tokens.tick_size_px - 1, 10),
+                            color=tokens.text_secondary,
+                        ),
+                    )
                 z = getattr(trace, "z", None)
                 if z is not None and len(z) <= 25:
                     updates.setdefault("xgap", 3)

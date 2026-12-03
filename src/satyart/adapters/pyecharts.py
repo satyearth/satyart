@@ -98,15 +98,25 @@ class PyEChartsAdapter(BackendAdapter):
                     ),
                 )
 
+        series_list = opts.get("series") if isinstance(opts.get("series"), list) else []
+        is_pie_only = bool(series_list) and all(
+            _get_field(s, "type") == "pie" for s in series_list
+        )
+        has_pie_or_donut = any(_get_field(s, "type") == "pie" for s in series_list)
+        y_axes = opts.get("yAxis") if isinstance(opts.get("yAxis"), list) else []
+        is_horiz_bar = any(_get_field(ax, "type") == "category" for ax in y_axes)
+
         legends = opts.get("legend")
         if isinstance(legends, list):
             for leg in legends:
-                if _get_field(leg, "icon") is None:
+                if has_pie_or_donut or _get_field(leg, "icon") is None:
                     _set_field(leg, "icon", "circle")
-                if _get_field(leg, "itemWidth") is None:
+                if _get_field(leg, "itemWidth") is None or has_pie_or_donut:
                     _set_field(leg, "itemWidth", 9)
-                if _get_field(leg, "itemHeight") is None:
+                if _get_field(leg, "itemHeight") is None or has_pie_or_donut:
                     _set_field(leg, "itemHeight", 9)
+                if _get_field(leg, "itemGap") is None:
+                    _set_field(leg, "itemGap", 14)
                 _set_field(
                     leg,
                     "textStyle",
@@ -119,13 +129,6 @@ class PyEChartsAdapter(BackendAdapter):
                         },
                     ),
                 )
-
-        series_list = opts.get("series") if isinstance(opts.get("series"), list) else []
-        is_pie_only = bool(series_list) and all(
-            _get_field(s, "type") == "pie" for s in series_list
-        )
-        y_axes = opts.get("yAxis") if isinstance(opts.get("yAxis"), list) else []
-        is_horiz_bar = any(_get_field(ax, "type") == "category" for ax in y_axes)
 
         if not is_pie_only:
             for axis_key, is_y in (("xAxis", False), ("yAxis", True)):
@@ -162,6 +165,13 @@ class PyEChartsAdapter(BackendAdapter):
 
         r = tokens.bar_corner_radius_px
         bar_radius = [0, r, r, 0] if is_horiz_bar else [r, r, 0, 0]
+        unstacked_area_count = sum(
+            1
+            for s in series_list
+            if _get_field(s, "type") == "line"
+            and _get_field(s, "areaStyle") is not None
+            and not _get_field(s, "stack")
+        )
         for s in series_list:
             stype = _get_field(s, "type")
             if stype == "bar":
@@ -197,6 +207,13 @@ class PyEChartsAdapter(BackendAdapter):
                         },
                     ),
                 )
+                area_style = _get_field(s, "areaStyle")
+                if area_style is not None and unstacked_area_count >= 2 and not _get_field(s, "stack"):
+                    _set_field(
+                        s,
+                        "areaStyle",
+                        _merge_opts(area_style, {"opacity": min(tokens.area_fill_alpha, 0.14)}),
+                    )
                 if _get_field(s, "symbol") in (None, "emptyCircle"):
                     _set_field(s, "symbol", "circle")
                 if _get_field(s, "symbolSize") is None:

@@ -74,7 +74,7 @@ class HoloViewsAdapter(BackendAdapter):
         for elem_name, kw in (
             ("Bars", {"color": pal}),
             ("Curve", {"color": pal, "line_width": tokens.line_width_pt}),
-            ("Area", {"color": pal, "alpha": tokens.area_fill_alpha}),
+            ("Area", {"color": pal, "alpha": min(tokens.area_fill_alpha, 0.16)}),
             ("Scatter", {"color": pal, "size": 8 if backend == "bokeh" else tokens.scatter_marker_area_pt2}),
             ("HeatMap", {"cmap": list(tokens.heatmap_stops)}),
             ("Histogram", {"fill_color": tokens.primary, "line_color": tokens.surface}),

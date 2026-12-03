@@ -86,7 +86,7 @@ def validate_destination(
             f"Export parent path is not a directory: '{dest.parent}'."
         )
 
-    if not overwrite and dest.exists():
+    if not overwrite and (dest.exists() or dest.is_symlink()):
         raise DestinationExistsError(
             f"Destination file already exists: '{dest}'. Pass overwrite=True to replace it."
         )
@@ -97,7 +97,7 @@ def validate_destination(
 def validate_export_options(
     fmt: str,
     *,
-    dpi: int | float = 300,
+    dpi: float = 300,
     transparent: bool = False,
     overwrite: bool = True,
 ) -> tuple[int, bool, bool]:
@@ -124,7 +124,7 @@ def validate_export_options(
             "Use '.png', '.webp', '.svg', or '.pdf' for transparent backgrounds."
         )
 
-    clean_dpi = int(round(dpi))
+    clean_dpi = round(dpi)
     return clean_dpi, transparent, overwrite
 
 

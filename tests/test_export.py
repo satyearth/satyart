@@ -5,7 +5,6 @@ from __future__ import annotations
 import builtins
 import datetime as dt
 import gc
-import sys
 import weakref
 from pathlib import Path
 
@@ -19,7 +18,7 @@ from matplotlib.figure import Figure
 from PIL import Image
 
 import satyart
-from satyart.design import NORMAL_TOKENS, PREMIUM_TOKENS
+from satyart.design import NORMAL_TOKENS
 from satyart.exceptions import (
     DestinationExistsError,
     EmptyChartError,
@@ -159,6 +158,18 @@ def test_destination_options_overwrite_atomic_cleanup_and_permissions(
     satyart.export(target, fig=fig, dpi=120)  # overwrite=True default succeeds
     with pytest.raises(DestinationExistsError):
         satyart.export(target, fig=fig, overwrite=False)
+
+    # overwrite=False also rejects existing/broken symlink targets cleanly
+    symlink_like = tmp_path / "broken_link.png"
+    orig_is_symlink = Path.is_symlink
+
+    def _fake_is_symlink(self: Path) -> bool:
+        return True if self == symlink_like else orig_is_symlink(self)
+
+    monkeypatch.setattr(Path, "is_symlink", _fake_is_symlink)
+    with pytest.raises(DestinationExistsError):
+        satyart.export(symlink_like, fig=fig, overwrite=False)
+    monkeypatch.undo()
 
     # Atomic failure protection: existing file untouched & zero tmp leftovers if backend raises
     sentinel = tmp_path / "protected.png"

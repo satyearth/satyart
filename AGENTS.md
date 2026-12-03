@@ -36,13 +36,12 @@
   - Never alter data arrays, bar heights, line coordinates, scatter points, heatmap values, category ordering, error bars, axis scales (e.g. log), or semantic user colors. Never fabricate subtitles, units, statistics, or artificial gauge tracks on unbounded scales.
 
 ## Development & Verification Workflow
-1. Check `docs/PROGRESS.md` and `docs/BLUEPRINT.md` before modifying code.
-2. Run `pytest` after every milestone (`python -m pytest`).
+1. Check [docs/BLUEPRINT.md](docs/BLUEPRINT.md) and [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) before modifying code.
+2. Run `pytest` after changes (`python -m pytest`).
 3. Never claim compatibility for any library or chart type without verified tests or explicit inspection of limitations documented in `docs/COMPATIBILITY.md`.
-4. Update `docs/PROGRESS.md`, `docs/COMPATIBILITY.md`, `docs/BLUEPRINT.md`, `references/DESIGN_SPEC.md`, `README.md`, and `AGENTS.md` whenever milestones, tests, or supported backends change.
+4. Update `docs/COMPATIBILITY.md`, `docs/EXPORT_COMPATIBILITY.md`, `docs/BLUEPRINT.md`, `references/DESIGN_SPEC.md`, `README.md`, `CHANGELOG.md`, and `AGENTS.md` whenever supported behavior, tests, or APIs change.
 
 ## Git & Security Workflow
 - **Branch:** Work directly on `main` (`origin`: `https://github.com/satyearth/satyart.git`). Do not create unnecessary branches or pull requests.
 - **Safety:** Never force-push (`git push --force` is forbidden). Never publish to PyPI unless explicitly instructed.
 - **Pre-Push Security Check:** Verify `git status` and scan tracked files to ensure zero credentials, `.env` files, personal secrets, machine paths, virtual environments, caches, or build artifacts (`dist/`, `build/`, `*.egg-info/`) are included.
-- **Repository Visibility:** Keep the repository private.

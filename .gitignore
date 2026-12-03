@@ -6,6 +6,8 @@ __pycache__/
 .ruff_cache/
 .mypy_cache/
 .coverage
+.coverage.*
+coverage.xml
 htmlcov/
 
 # Packaging / build artifacts
@@ -34,6 +36,14 @@ ENV/
 .netrc
 credentials*
 secrets*
+
+# Logs, temporary exports, and scanner reports
+*.log
+*.tmp
+.satyart_tmp_*
+bandit*.json
+gitleaks*
+examples/output/exports/interactive/
 
 # OS / IDE artifacts
 .DS_Store

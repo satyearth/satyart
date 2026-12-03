@@ -88,9 +88,9 @@ Generated directly using `satyart.beautify()` via [examples/generate_reference_g
 
 ## Supported Ecosystems (16 Libraries Verified)
 
-- **Batch A (Matplotlib Ecosystem):** Matplotlib (`3.11.2`), Seaborn (`0.13.2`), Pandas plotting (`3.1.x`), GeoPandas (`1.2.1`), NetworkX (`3.6.1`/`3.7`), Yellowbrick (`1.5`), Missingno (`0.5.2`)
-- **Batch B (Interactive):** Plotly (`7.x`), Plotly Express (`7.x`), Altair (`6.3.0`), Bokeh (`3.10.2`), PyECharts (`2.1.0`)
-- **Batch C (Additional Ecosystems):** Plotnine (`0.15.9`), HoloViews (`1.23.2`), hvPlot (`0.13.0`), Polars plotting (`2.2.0`)
+- **Matplotlib Ecosystem:** Matplotlib (`3.11.2`), Seaborn (`0.13.2`), Pandas plotting (`3.1.x`), GeoPandas (`1.2.1`), NetworkX (`3.6.1`/`3.7`), Yellowbrick (`1.5`), Missingno (`0.5.2`)
+- **Interactive Backends:** Plotly (`7.x`), Plotly Express (`7.x`), Altair (`6.3.0`), Bokeh (`3.10.2`), PyECharts (`2.1.0`)
+- **Additional Ecosystems:** Plotnine (`0.15.9`), HoloViews (`1.23.2`), hvPlot (`0.13.0`), Polars plotting (`2.2.0`)
 
 See [docs/API.md](docs/API.md), [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md), and [docs/EXPORT_COMPATIBILITY.md](docs/EXPORT_COMPATIBILITY.md) for the complete API specification, export format matrix, Python `3.12.16` & `3.14.10` test results, and documented limitations.
 
@@ -99,10 +99,21 @@ See [docs/API.md](docs/API.md), [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md), 
 ## Scope & Guarantees
 
 - **Two Public Functions Only:** `satyart.beautify()` and `satyart.export()`.
-- **Export Showcases:** Generated via `satyart.export()` under [examples/output/exports/](examples/output/exports/) (`normal/`, `premium/`, `interactive/`).
+- **Export Showcases:** Generated via [examples/generate_export_showcase.py](examples/generate_export_showcase.py), with sample static/vector outputs under [examples/output/exports/](examples/output/exports/) (`normal/`, `premium/`).
 - **Idempotent & Reversible:** Repeated calls and switching between `normal` and `premium` do not duplicate labels, baseline lines, gauge tracks, colorbars, or mutate global plotting configuration (`rcParams`).
 - **Safe Atomic Exports:** Validates extensions, destinations, `dpi`, transparency support, and optional dependencies upfront, writing atomically via same-directory staging files so failed exports never corrupt existing files.
 - **Data-Preserving:** Bar heights, line values, scatter coordinates, semantic user colors, error bars, axis scales, and interactive hover tooltips remain intact. Exporting never auto-beautifies or alters the source chart.
+
+## Contributing
+
+```bash
+git clone https://github.com/satyearth/satyart.git
+cd satyart
+pip install -e ".[all,dev]"
+python -m pytest
+```
+
+Please keep public API changes restricted to `satyart.beautify()` and `satyart.export()`, preserve data/semantic-color/scale fidelity, verify idempotency and bidirectional `normal <-> premium` switching, and avoid runtime network calls or mandatory dependencies in core `satyart`.
 
 ## License & Third-Party Fonts
 

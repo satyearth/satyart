@@ -2,7 +2,7 @@
 
 **SatyArt — One Line. Beautiful Charts.**
 
-Version: `0.1.0` *(in release-ready source state; not yet published on PyPI)*
+Version: `0.1.0`
 
 SatyArt intentionally exposes **exactly two public functional APIs**:
 - `satyart.beautify()`

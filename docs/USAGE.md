@@ -6,15 +6,15 @@ SatyArt formats and exports charts you have already created using your preferred
 
 ## 1. Install & Import
 
-Download the wheel from the [private v0.1.0 release](https://github.com/satyearth/satyart/releases/tag/v0.1.0) and install it from the download folder:
+Install from [PyPI](https://pypi.org/project/satyart/).
 
 ```bash
-python -m pip install satyart-0.1.0-py3-none-any.whl
+pip install satyart
 ```
 
-Install your plotting library separately or request wheel extras with `python -m pip install "satyart-0.1.0-py3-none-any.whl[matplotlib,export]"`. The `export` extra installs Pillow, Kaleido, and vl-convert-python. The `all` extra includes several plotting libraries and the same exporters. Install GeoPandas, NetworkX, Yellowbrick, Missingno, Polars, and Selenium separately as needed. Browsers and browser drivers are separate from the wheel extras.
+Install your plotting library separately or use extras such as `pip install "satyart[matplotlib,export]"`. The `export` extra installs Pillow, Kaleido, and vl-convert-python. The `all` extra includes several plotting libraries and the same exporters. Install GeoPandas, NetworkX, Yellowbrick, Missingno, Polars, and Selenium separately as needed. Browsers and browser drivers are separate dependencies.
 
-For Colab, use the [quick-start notebook](../examples/satyart.ipynb) and follow its wheel upload instructions.
+Run the [quick-start notebook](../examples/satyart.ipynb) in [Google Colab](https://colab.research.google.com/github/satyearth/satyart/blob/main/examples/satyart.ipynb).
 
 Always import directly without an alias:
 

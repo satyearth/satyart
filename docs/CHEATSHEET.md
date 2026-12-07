@@ -4,17 +4,17 @@ Always import directly without aliases: `import satyart`
 
 ## Install
 
-Download the wheel from the [private v0.1.0 release](https://github.com/satyearth/satyart/releases/tag/v0.1.0).
+Install from [PyPI](https://pypi.org/project/satyart/).
 
 ```bash
-python -m pip install satyart-0.1.0-py3-none-any.whl
+pip install satyart
 ```
 
-See the [User Guide](USAGE.md#1-install--import) for wheel extras and separate dependencies.
+See the [User Guide](USAGE.md#1-install--import) for extras and separate dependencies.
 
 ## Public API
 
-```python
+```text
 satyart.beautify(target=None, style="normal")
 satyart.export(path, fig=None, dpi=300, transparent=False, *, overwrite=True)
 ```

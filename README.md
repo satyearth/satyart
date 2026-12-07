@@ -10,15 +10,13 @@ SatyArt turns existing Python charts into clean, cohesive visualizations and exp
 
 ## Installation
 
-Download the wheel from the [private GitHub release](https://github.com/satyearth/satyart/releases/tag/v0.1.0), then install it from the download folder:
+Install from [PyPI](https://pypi.org/project/satyart/).
 
 ```bash
-python -m pip install satyart-0.1.0-py3-none-any.whl
+pip install satyart
 ```
 
-SatyArt v0.1.0 is available through the private release. Core `satyart` has zero mandatory runtime dependencies and runs locally with zero telemetry. Install your plotting library separately or see the [User Guide](docs/USAGE.md#1-install--import) for wheel extras.
-
-In Colab, open the notebook with an account that has repository access, or download `examples/satyart.ipynb` from GitHub and use **File → Upload notebook**. The notebook shows how to upload and install the wheel.
+Core `satyart` has zero mandatory runtime dependencies and runs locally with zero telemetry. Install your plotting library separately or use an extra such as `pip install "satyart[matplotlib]"`. See the [User Guide](https://github.com/satyearth/satyart/blob/main/docs/USAGE.md#1-install--import) for optional exporters.
 
 ---
 
@@ -51,11 +49,11 @@ Both built-in styles are completely free (`premium` is a visual style name, not 
 
 **Before vs. Normal (`Botanical Terracotta`)**
 
-![Before vs Normal](examples/output/comparisons/before_vs_normal_master9.png)
+![Before vs Normal](https://raw.githubusercontent.com/satyearth/satyart/main/examples/output/comparisons/before_vs_normal_master9.png)
 
 **Normal vs. Premium (`Premium Editorial`)**
 
-![Normal vs Premium](examples/output/comparisons/normal_vs_premium_master9.png)
+![Normal vs Premium](https://raw.githubusercontent.com/satyearth/satyart/main/examples/output/comparisons/normal_vs_premium_master9.png)
 
 ---
 
@@ -65,13 +63,13 @@ Save beautified charts across `.png`, `.jpg`, `.jpeg`, `.svg`, `.pdf`, `.webp`, 
 
 ```python
 satyart.export("chart.png")                         # Active chart to 300 DPI PNG
-satyart.export("chart.png", dpi=300)                # Custom raster DPI
+satyart.export("chart.png", dpi=150)                # Custom raster DPI
 satyart.export("chart.png", transparent=True)       # Transparent background
 satyart.export("chart.png", overwrite=False)        # Guard against overwriting
 satyart.export("chart.pdf", fig=fig)                # Explicit figure export
 ```
 
-Export format support depends on each backend and optional exporters (`pillow`, `kaleido`, `vl-convert-python`, `selenium`). See [Export Compatibility](docs/EXPORT_COMPATIBILITY.md).
+Export format support depends on each backend and optional exporters (`pillow`, `kaleido`, `vl-convert-python`, `selenium`). See [Export Compatibility](https://github.com/satyearth/satyart/blob/main/docs/EXPORT_COMPATIBILITY.md).
 
 ---
 
@@ -81,22 +79,21 @@ Export format support depends on each backend and optional exporters (`pillow`, 
 - **Explicit handle required (in-place):** Plotly, Plotly Express, Bokeh, PyECharts
 - **Reassign return value (declarative):** Altair, Polars plotting, Plotnine, HoloViews, hvPlot
 
-Support covers verified chart types and library versions; see [Compatibility Matrix](docs/COMPATIBILITY.md) for backend details and documented limitations.
+See the [Compatibility Matrix](https://github.com/satyearth/satyart/blob/main/docs/COMPATIBILITY.md) for verified chart types, library versions, and backend limitations.
 
 ---
 
 ## Documentation
 
-- [User Guide](docs/USAGE.md) — Complete SatyArt workflow across all 16 libraries
-- [Quick Reference Cheat Sheet](docs/CHEATSHEET.md) — Every SatyArt command on one page
-- [API Reference](docs/API.md) — Full signatures, parameters, return values, and exceptions
-- [Interactive Tutorial](examples/satyart.ipynb) ([Open in Colab](https://colab.research.google.com/github/satyearth/satyart/blob/main/examples/satyart.ipynb)) — Short Jupyter/Colab quick-start notebook
-- [GitHub Release v0.1.0](https://github.com/satyearth/satyart/releases/tag/v0.1.0) — Wheel, source distribution, and checksums
-- [Compatibility Matrix](docs/COMPATIBILITY.md) & [Export Compatibility](docs/EXPORT_COMPATIBILITY.md) — Supported environments, formats, and backend notes
-- [Changelog](CHANGELOG.md)
+- [User Guide](https://github.com/satyearth/satyart/blob/main/docs/USAGE.md) — Complete SatyArt workflow across all 16 libraries
+- [Quick Reference Cheat Sheet](https://github.com/satyearth/satyart/blob/main/docs/CHEATSHEET.md) — Every SatyArt command on one page
+- [API Reference](https://github.com/satyearth/satyart/blob/main/docs/API.md) — Full signatures, parameters, return values, and exceptions
+- [Interactive Tutorial](https://github.com/satyearth/satyart/blob/main/examples/satyart.ipynb) ([Open in Colab](https://colab.research.google.com/github/satyearth/satyart/blob/main/examples/satyart.ipynb)) — Short Jupyter/Colab quick-start notebook
+- [PyPI](https://pypi.org/project/satyart/) · [GitHub Release](https://github.com/satyearth/satyart/releases/tag/v0.1.0) · [Changelog](https://github.com/satyearth/satyart/blob/main/CHANGELOG.md)
+- [Compatibility Matrix](https://github.com/satyearth/satyart/blob/main/docs/COMPATIBILITY.md) & [Export Compatibility](https://github.com/satyearth/satyart/blob/main/docs/EXPORT_COMPATIBILITY.md) — Supported environments, formats, and backend notes
 
 ---
 
 ## License
 
-Code is released under the MIT License ([LICENSE](LICENSE)). Bundled `OFL-1.1` fonts are documented in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Code is released under the [MIT License](https://github.com/satyearth/satyart/blob/main/LICENSE). Bundled `OFL-1.1` fonts are documented in the [third-party notices](https://github.com/satyearth/satyart/blob/main/THIRD_PARTY_NOTICES.md).

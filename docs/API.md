@@ -39,7 +39,7 @@ Applies one of SatyArt's two free built-in styles (`"normal"` or `"premium"`) to
 
 ## `satyart.export`
 
-```python
+```text
 satyart.export(
     path,
     fig=None,
@@ -57,7 +57,7 @@ Exports an existing chart to `.png`, `.jpg`, `.jpeg`, `.svg`, `.pdf`, `.webp`, o
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `path` | `str \| os.PathLike[str]` | *(required)* | Output file path. Format is inferred from the extension (`.png`, `.jpg`, `.jpeg`, `.svg`, `.pdf`, `.webp`, `.html`). Parent directory must already exist. |
-| `fig` | `Any \| None` | `None` | Existing chart object. When `None`, exports the active Matplotlib figure. Explicit `fig=` is required for non-Matplotlib libraries and closed/headless objects. |
+| `fig` | `Any \| None` | `None` | Existing chart object. When `None`, exports the active Matplotlib figure. Pass `fig=` explicitly for non-Matplotlib charts and headless Matplotlib figures. Export pyplot figures before closing them. |
 | `dpi` | `int` | `300` | Raster resolution between `1` and `2400` DPI (accepts `int` or finite `float`, normalized to integer). |
 | `transparent` | `bool` | `False` | Export with a transparent background (`png`, `webp`, `svg`, `pdf`). Raises `InvalidExportOptionError` on `jpg`, `jpeg`, and `html`. |
 | `overwrite` | `bool` | `True` | Keyword-only. When `False`, raises `DestinationExistsError` if `path` exists (including symlinks). |

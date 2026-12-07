@@ -4,11 +4,13 @@ Always import directly without aliases: `import satyart`
 
 ## Install
 
+Download the wheel from the [private v0.1.0 release](https://github.com/satyearth/satyart/releases/tag/v0.1.0).
+
 ```bash
-pip install satyart          # Core package from PyPI (zero mandatory dependencies)
-pip install "satyart[export]"  # With optional static exporters (pillow, kaleido, vl-convert-python)
-pip install "satyart[all]"     # With all supported plotting backends and exporters
+python -m pip install satyart-0.1.0-py3-none-any.whl
 ```
+
+See the [User Guide](USAGE.md#1-install--import) for wheel extras and separate dependencies.
 
 ## Public API
 

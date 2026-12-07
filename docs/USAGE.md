@@ -6,13 +6,15 @@ SatyArt formats and exports charts you have already created using your preferred
 
 ## 1. Install & Import
 
-Install SatyArt from [PyPI](https://pypi.org/project/satyart/):
+Download the wheel from the [private v0.1.0 release](https://github.com/satyearth/satyart/releases/tag/v0.1.0) and install it from the download folder:
 
 ```bash
-pip install satyart
+python -m pip install satyart-0.1.0-py3-none-any.whl
 ```
 
-For optional static image/vector exporters (`pillow`, `kaleido`, `vl-convert-python`), run `pip install "satyart[export]"` (or `pip install "satyart[all]"` for all supported optional backends). You can also run the quick-start notebook interactively via [Open in Colab](https://colab.research.google.com/github/satyearth/satyart/blob/main/examples/satyart.ipynb).
+Install your plotting library separately or request wheel extras with `python -m pip install "satyart-0.1.0-py3-none-any.whl[matplotlib,export]"`. The `export` extra installs Pillow, Kaleido, and vl-convert-python. The `all` extra includes several plotting libraries and the same exporters. Install GeoPandas, NetworkX, Yellowbrick, Missingno, Polars, and Selenium separately as needed. Browsers and browser drivers are separate from the wheel extras.
+
+For Colab, use the [quick-start notebook](../examples/satyart.ipynb) and follow its wheel upload instructions.
 
 Always import directly without an alias:
 
@@ -99,7 +101,7 @@ satyart.export("chart.html", fig=fig)
 - **Return handling:** Mutates `fig` in place and returns it. Always pass `fig` explicitly to both `beautify()` and `export()`.
 - **Display:** Use the library's native display (`fig.show()`, Bokeh `show(plot)`, PyECharts `chart.render_notebook()`).
 - **Export & Limitations:**
-  - **Plotly / Plotly Express:** Offline `.html` built-in; `.png`, `.jpg`, `.jpeg`, `.svg`, `.pdf`, `.webp` require `kaleido` plus a local Chromium/Chrome/Edge browser.
+  - **Plotly / Plotly Express:** Offline `.html` built-in. Static formats require `kaleido`. With Kaleido 1.x, the runtime also needs a compatible browser such as Chrome or Chromium.
   - **Bokeh:** Offline `.html` built-in; `.png`, `.jpg`, `.jpeg`, `.svg`, `.webp` require `selenium` + browser webdriver (`pillow` for JPEG/WebP); `.pdf` is unsupported (`UnsupportedFormatError`).
   - **PyECharts:** `.html` only (references ECharts JS URL by default); all static/vector formats raise `UnsupportedFormatError`.
 
@@ -108,15 +110,16 @@ satyart.export("chart.html", fig=fig)
 Applies to: **Altair**, **Polars plotting**, **Plotnine**, **HoloViews**, **hvPlot**.
 
 ```python
-# Declarative libraries return a styled copy — assign the result
+# Declarative libraries return a styled copy
 chart = satyart.beautify(chart)
-satyart.export("chart.html", fig=chart)
 ```
+
+For Altair, Polars, or Bokeh-backed HoloViews/hvPlot, use `satyart.export("chart.html", fig=chart)`. For Plotnine or Matplotlib-backed HoloViews/hvPlot, use `satyart.export("chart.png", fig=chart)`.
 
 - **Return handling:** Returns a styled copy without altering the original variable. Pass the reassigned variable to display or `satyart.export(..., fig=chart)`.
 - **Display:** Display the returned object in notebooks or render via the backend (`plot.draw()` in Plotnine).
 - **Export & Limitations:**
-  - **Altair & Polars `.plot`:** Offline `.html` built-in; `.png`, `.svg`, `.pdf`, `.jpg`, `.jpeg`, `.webp` require `vl-convert-python` (`pillow` for JPEG/WebP).
+  - **Altair & Polars `.plot`:** HTML can embed its runtime when `vl-convert-python` is installed and can reference external scripts otherwise. Static formats require `vl-convert-python`, plus Pillow for JPEG/WebP.
   - **Plotnine:** `.png`, `.svg`, `.pdf` built-in (plus JPEG/WebP with `pillow`); `.html` is unsupported.
   - **HoloViews & hvPlot:** Offline `.html` built-in; raster/vector exports follow the active `hv.extension(...)` backend (`matplotlib` supports PNG/SVG/PDF/JPEG/WebP cleanly; `bokeh` requires `selenium` and does not support `.pdf`).
 

@@ -10,11 +10,15 @@ SatyArt turns existing Python charts into clean, cohesive visualizations and exp
 
 ## Installation
 
+Download the wheel from the [private GitHub release](https://github.com/satyearth/satyart/releases/tag/v0.1.0), then install it from the download folder:
+
 ```bash
-pip install satyart
+python -m pip install satyart-0.1.0-py3-none-any.whl
 ```
 
-Install from [PyPI](https://pypi.org/project/satyart/). Optional extras are available for static export engines (`pip install "satyart[export]"`) and plotting backends (`pip install "satyart[all]"`). Core `satyart` has zero mandatory runtime dependencies and runs locally with zero telemetry.
+SatyArt v0.1.0 is available through the private release. Core `satyart` has zero mandatory runtime dependencies and runs locally with zero telemetry. Install your plotting library separately or see the [User Guide](docs/USAGE.md#1-install--import) for wheel extras.
+
+In Colab, open the notebook with an account that has repository access, or download `examples/satyart.ipynb` from GitHub and use **File → Upload notebook**. The notebook shows how to upload and install the wheel.
 
 ---
 
@@ -87,7 +91,7 @@ Support covers verified chart types and library versions; see [Compatibility Mat
 - [Quick Reference Cheat Sheet](docs/CHEATSHEET.md) — Every SatyArt command on one page
 - [API Reference](docs/API.md) — Full signatures, parameters, return values, and exceptions
 - [Interactive Tutorial](examples/satyart.ipynb) ([Open in Colab](https://colab.research.google.com/github/satyearth/satyart/blob/main/examples/satyart.ipynb)) — Short Jupyter/Colab quick-start notebook
-- [PyPI Package](https://pypi.org/project/satyart/) — Official Python Package Index distribution page
+- [GitHub Release v0.1.0](https://github.com/satyearth/satyart/releases/tag/v0.1.0) — Wheel, source distribution, and checksums
 - [Compatibility Matrix](docs/COMPATIBILITY.md) & [Export Compatibility](docs/EXPORT_COMPATIBILITY.md) — Supported environments, formats, and backend notes
 - [Changelog](CHANGELOG.md)
 

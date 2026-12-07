@@ -49,11 +49,11 @@ Both built-in styles are completely free (`premium` is a visual style name, not 
 
 **Before vs. Normal (`Botanical Terracotta`)**
 
-![Before vs Normal](https://raw.githubusercontent.com/satyearth/satyart/main/examples/output/comparisons/before_vs_normal_master9.png)
+![Before vs Normal](examples/output/comparisons/before_vs_normal_master9.png)
 
 **Normal vs. Premium (`Premium Editorial`)**
 
-![Normal vs Premium](https://raw.githubusercontent.com/satyearth/satyart/main/examples/output/comparisons/normal_vs_premium_master9.png)
+![Normal vs Premium](examples/output/comparisons/normal_vs_premium_master9.png)
 
 ---
 

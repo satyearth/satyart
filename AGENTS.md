@@ -1,7 +1,7 @@
 # AGENTS.md — SatyArt Engineering Guide
 
 ## Project Identity
-- **Package:** `satyart` (`0.1.0`) — *"One Line. Beautiful Charts."*
+- **Package:** `satyart` (`0.1.1`) — *"One Line. Beautiful Charts."*
 - **Mission:** Universal Python chart beautification library transforming existing charts across Python plotting ecosystems into consistent, cohesive standalone charts without altering underlying data or analytical meaning.
 - **Public API (Strict):**
   - `satyart.beautify(target=None, style="normal")` — implemented (`"normal"` default; `"premium"` free built-in alternative).

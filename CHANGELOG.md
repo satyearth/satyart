@@ -2,6 +2,12 @@
 
 All notable changes to **SatyArt** (`satyart`) will be documented in this file.
 
+## [0.1.1]
+
+- Simplified the README with examples for both free styles and every export option, plus before-and-after chart previews.
+- Streamlined the Colab notebook at `examples/satyart.ipynb` around one sample chart, grouped commands, and a download cell.
+- Used absolute public links so the chart previews and documentation work from GitHub and PyPI.
+
 ## [0.1.0]
 
 ### Added

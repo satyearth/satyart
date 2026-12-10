@@ -1,6 +1,6 @@
 # SatyArt API Reference
 
-**Version:** `0.1.0`
+**Version:** `0.1.1`
 
 SatyArt exposes two public functions (`satyart.beautify` and `satyart.export`) and `__version__`. Import directly without an alias:
 

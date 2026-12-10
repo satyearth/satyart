@@ -1,133 +1,94 @@
 # SatyArt User Guide
 
-SatyArt formats and exports charts you have already created using your preferred Python visualization library.
+SatyArt beautifies charts you have already created.
 
----
-
-## 1. Install & Import
-
-Install from [PyPI](https://pypi.org/project/satyart/).
+## Install
 
 ```bash
 pip install satyart
 ```
 
-Install your plotting library separately or use extras such as `pip install "satyart[matplotlib,export]"`. The `export` extra installs Pillow, Kaleido, and vl-convert-python. The `all` extra includes several plotting libraries and the same exporters. Install GeoPandas, NetworkX, Yellowbrick, Missingno, Polars, and Selenium separately as needed. Browsers and browser drivers are separate dependencies.
-
-Run the [quick-start notebook](../examples/satyart.ipynb) in [Google Colab](https://colab.research.google.com/github/satyearth/satyart/blob/main/examples/satyart.ipynb).
-
-Always import directly without an alias:
+Install the plotting library you use separately. SatyArt itself has no mandatory plotting dependencies.
 
 ```python
 import satyart
 ```
 
----
+Always import `satyart` directly without an alias.
 
-## 2. Core Workflow
-
-Create your chart as usual, then beautify and export:
+## Quick start
 
 ```python
-# Format the active Matplotlib chart using the default 'normal' style
-satyart.beautify()
+import matplotlib.pyplot as plt
+import satyart
 
-# Explicitly apply the default Botanical Terracotta ('normal') style
+plt.bar(["Jan", "Feb", "Mar"], [120, 180, 150])
+satyart.beautify()
+plt.show()
+```
+
+Run beautify before the figure closes. In notebooks, `plt.show()` can close or detach the figure depending on backend configuration; keep the figure open while styling.
+
+## Six primary forms
+
+```python
+satyart.beautify()
 satyart.beautify(style="normal")
-
-# Switch cleanly to the free Premium Editorial ('premium') style
 satyart.beautify(style="premium")
+satyart.beautify(target=fig)
+satyart.beautify(target=fig, style="normal")
+satyart.beautify(target=fig, style="premium")
+```
 
-# Target a specific figure or chart object explicitly
+Positional target and style arguments are supported:
+
+```python
 satyart.beautify(fig)
+satyart.beautify(fig, "premium")
 ```
 
-Exporting never mutates or auto-beautifies your chart:
+## Styles
+
+- `normal`: Botanical Terracotta, the default.
+- `premium`: Premium Editorial.
+
+Both are free. Repeated calls and switching styles are safe.
+
+## Visualization ecosystems
+
+Use an explicit target for non-Matplotlib libraries:
 
 ```python
-# Save the active Matplotlib figure to PNG at default 300 DPI
-satyart.export("chart.png")
-
-# Set raster resolution between 1 and 2400 DPI
-satyart.export("chart.png", dpi=300)
-
-# Export with a transparent background (supported on png, webp, svg, pdf)
-satyart.export("chart.png", transparent=True)
-
-# Prevent accidentally overwriting an existing file (raises DestinationExistsError)
-satyart.export("chart.png", overwrite=False)
-
-# Export an explicit figure or chart object to another format
-satyart.export("chart.pdf", fig=fig)
+styled = satyart.beautify(chart, style="premium")
 ```
 
-Full signatures, return types, and exception classes are documented in [API Reference](API.md).
+For declarative libraries, keep the returned value:
 
----
+- Altair and Polars plotting
+- Plotnine
+- HoloViews and hvPlot
 
-## 3. Usage by Visualization Ecosystem
+Imperative libraries mutate and return their target:
 
-All 16 verified ecosystems follow one of three integration patterns after you build your chart.
+- Matplotlib, Seaborn, Pandas, GeoPandas, NetworkX, Yellowbrick, Missingno
+- Plotly and Plotly Express
+- Bokeh
+- PyECharts
 
-### Group A — In-Place Active or Explicit Target
+## Saving charts
 
-Applies to: **Matplotlib**, **Seaborn**, **Pandas**, **NetworkX**, **GeoPandas**, **Missingno**, **Yellowbrick**.
+SatyArt does not export files. Use the native save function of your plotting library:
 
 ```python
-# Implicit active Matplotlib figure
-satyart.beautify()
-satyart.export("chart.png")
-
-# Or pass an explicit object (fig, ax, multi-axes array, Seaborn grid, or Yellowbrick visualizer)
-satyart.beautify(fig)
-satyart.export("chart.pdf", fig=fig)
+fig.savefig("chart.png", dpi=300)
 ```
 
-- **Return handling:** Mutates the figure in place and returns the passed object.
-- **Display:** Standard Matplotlib display (`plt.show()` or inline notebook output).
-- **Export:** `.png`, `.svg`, `.pdf` built-in; `.jpg`, `.jpeg`, `.webp` require `pillow`; `.html` is unsupported (`UnsupportedFormatError`).
-- **Notes:** Always pass `grid` explicitly for multi-axes Seaborn grids (`FacetGrid`, `PairGrid`, `JointGrid`, `ClusterGrid`), `axes` for `df.plot(subplots=True)`, and `viz` for Yellowbrick (`yellowbrick 1.5` `ResidualsPlot` fails upstream on `scikit-learn >= 1.6`).
+Plotly, Altair, Bokeh, HoloViews, and other interactive libraries provide their own native save or display methods.
 
-### Group B — In-Place Explicit Target Required
+## Notebooks
 
-Applies to: **Plotly**, **Plotly Express**, **Bokeh**, **PyECharts**.
+The public Colab notebook is available at:
 
-```python
-# Plotly / Plotly Express / Bokeh / PyECharts chart object
-satyart.beautify(fig)
-satyart.export("chart.html", fig=fig)
-```
+https://colab.research.google.com/github/satyearth/satyart/blob/main/examples/satyart.ipynb
 
-- **Return handling:** Mutates `fig` in place and returns it. Always pass `fig` explicitly to both `beautify()` and `export()`.
-- **Display:** Use the library's native display (`fig.show()`, Bokeh `show(plot)`, PyECharts `chart.render_notebook()`).
-- **Export & Limitations:**
-  - **Plotly / Plotly Express:** Offline `.html` built-in. Static formats require `kaleido`. With Kaleido 1.x, the runtime also needs a compatible browser such as Chrome or Chromium.
-  - **Bokeh:** Offline `.html` built-in; `.png`, `.jpg`, `.jpeg`, `.svg`, `.webp` require `selenium` + browser webdriver (`pillow` for JPEG/WebP); `.pdf` is unsupported (`UnsupportedFormatError`).
-  - **PyECharts:** `.html` only (references ECharts JS URL by default); all static/vector formats raise `UnsupportedFormatError`.
-
-### Group C — Declarative Return Assignment Required
-
-Applies to: **Altair**, **Polars plotting**, **Plotnine**, **HoloViews**, **hvPlot**.
-
-```python
-# Declarative libraries return a styled copy
-chart = satyart.beautify(chart)
-```
-
-For Altair, Polars, or Bokeh-backed HoloViews/hvPlot, use `satyart.export("chart.html", fig=chart)`. For Plotnine or Matplotlib-backed HoloViews/hvPlot, use `satyart.export("chart.png", fig=chart)`.
-
-- **Return handling:** Returns a styled copy without altering the original variable. Pass the reassigned variable to display or `satyart.export(..., fig=chart)`.
-- **Display:** Display the returned object in notebooks or render via the backend (`plot.draw()` in Plotnine).
-- **Export & Limitations:**
-  - **Altair & Polars `.plot`:** HTML can embed its runtime when `vl-convert-python` is installed and can reference external scripts otherwise. Static formats require `vl-convert-python`, plus Pillow for JPEG/WebP.
-  - **Plotnine:** `.png`, `.svg`, `.pdf` built-in (plus JPEG/WebP with `pillow`); `.html` is unsupported.
-  - **HoloViews & hvPlot:** Offline `.html` built-in; raster/vector exports follow the active `hv.extension(...)` backend (`matplotlib` supports PNG/SVG/PDF/JPEG/WebP cleanly; `bokeh` requires `selenium` and does not support `.pdf`).
-
----
-
-## 4. Best Practices & Quick Tips
-
-- **Style last:** Finish plotting, axis scales, labels, and legends before calling `satyart.beautify()`, then call `satyart.export()`.
-- **Preserve meaning:** User-specified semantic colors, axis scales (such as log scales), and error bars remain unchanged. Switch freely between `normal` and `premium` without duplicating helper artists.
-- **Format choice:** Use `.svg` or `.pdf` for scalable vector output, `.png` / `.webp` at `dpi=300` (or `transparent=True`) for slides, and `.html` for offline interactive sharing.
-- **More details:** See [API Reference](API.md), [Cheat Sheet](CHEATSHEET.md), [Compatibility Matrix](COMPATIBILITY.md), and [Export Compatibility](EXPORT_COMPATIBILITY.md).
+For separate-cell workflows, keep the figure variable and call beautify before closing or displaying it. SatyArt does not change IPython or Matplotlib figure lifecycle settings.

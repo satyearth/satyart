@@ -3,13 +3,11 @@
 from __future__ import annotations
 
 import copy
-from pathlib import Path
 from typing import Any
 
 from satyart.adapters.base import BackendAdapter
 from satyart.design.tokens import StyleName, resolve_style_tokens
 from satyart.design.typography import web_font_family
-from satyart.exceptions import ExportError, MissingExportDependencyError
 from satyart.styling import BeautifiedRegistry, has_mro_prefix
 
 _BEAUTIFIED_CHARTS = BeautifiedRegistry()
@@ -19,73 +17,11 @@ class AltairAdapter(BackendAdapter):
     """Adapter for Altair / Vega-Lite charts."""
 
     name = "altair"
-    export_formats = ("png", "jpg", "jpeg", "svg", "pdf", "webp", "html")
 
     def can_handle(self, target: Any) -> bool:
         return has_mro_prefix(target, "altair.vegalite") or (
             has_mro_prefix(target, "altair") and hasattr(target, "to_dict")
         )
-
-    def export(
-        self,
-        target: Any,
-        stage_path: Path,
-        fmt: str,
-        *,
-        dpi: int = 300,
-        transparent: bool = False,
-    ) -> None:
-        if fmt == "html":
-            try:
-                try:
-                    target.save(str(stage_path), format="html", inline=True)
-                except (ImportError, TypeError, ValueError):
-                    target.save(str(stage_path), format="html")
-            except Exception as exc:
-                raise ExportError(f"Altair HTML export failed: {exc}") from exc
-            return
-
-        try:
-            import vl_convert as vlc
-        except ImportError as exc:
-            raise MissingExportDependencyError(
-                f"Exporting Altair/Polars charts to '.{fmt}' requires optional `vl-convert-python`. "
-                "Install via: pip install vl-convert-python"
-            ) from exc
-
-        spec = copy.deepcopy(target.to_dict())
-        fallback_bg = spec.get("background") if isinstance(spec.get("background"), str) else "#FFFFFF"
-        if transparent:
-            spec["background"] = "transparent"
-            cfg = spec.setdefault("config", {})
-            if isinstance(cfg, dict):
-                view_cfg = cfg.setdefault("view", {})
-                if isinstance(view_cfg, dict):
-                    view_cfg["fill"] = "transparent"
-
-        try:
-            if fmt == "png":
-                stage_path.write_bytes(vlc.vegalite_to_png(spec, ppi=dpi))
-            elif fmt == "svg":
-                stage_path.write_text(vlc.vegalite_to_svg(spec), encoding="utf-8")
-            elif fmt == "pdf":
-                stage_path.write_bytes(vlc.vegalite_to_pdf(spec))
-            elif fmt in ("jpg", "jpeg", "webp"):
-                from satyart.export import convert_png_bytes_to_raster
-
-                png_bytes = vlc.vegalite_to_png(spec, ppi=dpi)
-                convert_png_bytes_to_raster(
-                    png_bytes,
-                    stage_path,
-                    fmt,
-                    dpi=dpi,
-                    transparent=transparent,
-                    fallback_bg=fallback_bg or "#FFFFFF",
-                )
-        except MissingExportDependencyError:
-            raise
-        except Exception as exc:
-            raise ExportError(f"Altair export to '.{fmt}' failed: {exc}") from exc
 
     def beautify(self, target: Any, style: StyleName = "normal") -> Any:
         tokens = resolve_style_tokens(style)

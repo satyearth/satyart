@@ -7,9 +7,8 @@ from typing import Any, overload
 from satyart.adapters import get_adapters
 from satyart.design.tokens import StyleName, validate_style
 from satyart.detection import resolve_active_chart, select_adapter
-from satyart.export import export
 
-__all__ = ["beautify", "export"]
+__all__ = ["beautify"]
 
 
 @overload

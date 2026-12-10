@@ -1,62 +1,52 @@
-# SatyArt Quick Reference Cheat Sheet
-
-Always import directly without aliases: `import satyart`
-
-## Install
-
-Install from [PyPI](https://pypi.org/project/satyart/).
-
-```bash
-pip install satyart
-```
-
-See the [User Guide](USAGE.md#1-install--import) for extras and separate dependencies.
-
-## Public API
-
-```text
-satyart.beautify(target=None, style="normal")
-satyart.export(path, fig=None, dpi=300, transparent=False, *, overwrite=True)
-```
-
-## Essential Commands
+# SatyArt Quick Reference
 
 ```python
-satyart.beautify()                              # Style active chart ('normal', default)
-satyart.beautify(style="normal")                # Botanical Terracotta style (free)
-satyart.beautify(style="premium")               # Premium Editorial style (free)
-satyart.beautify(fig)                           # Style explicit figure or chart object
-chart = satyart.beautify(chart)                 # Reassign for declarative backends
-
-satyart.export("chart.png")                     # Save active chart at 300 DPI
-satyart.export("chart.png", dpi=300)            # Custom raster DPI (1..2400)
-satyart.export("chart.png", transparent=True)   # Transparent backdrop (png/webp/svg/pdf)
-satyart.export("chart.png", overwrite=False)    # Fail if destination already exists
-satyart.export("chart.pdf", fig=fig)            # Export an explicit figure or chart
+import satyart
 ```
 
-Supported extensions: `.png`, `.jpg`, `.jpeg`, `.svg`, `.pdf`, `.webp`, `.html`.
+## Primary commands
 
-## Backend Patterns (All 16 Ecosystems)
+```python
+satyart.beautify()
+satyart.beautify(style="normal")
+satyart.beautify(style="premium")
+satyart.beautify(target=fig)
+satyart.beautify(target=fig, style="normal")
+satyart.beautify(target=fig, style="premium")
+```
 
-| Library Group | Beautify | Export | Notes |
-|---|---|---|---|
-| **Matplotlib, Seaborn, Pandas, NetworkX, GeoPandas, Missingno, Yellowbrick** | `satyart.beautify()` or `satyart.beautify(fig)` | `satyart.export("out.png")` / `.pdf` / `.svg` | JPEG/WebP need `pillow`; `.html` unsupported |
-| **Plotly, Plotly Express** | `satyart.beautify(fig)` | `satyart.export("out.html", fig=fig)` | Static/vector needs `kaleido` + browser |
-| **Bokeh** | `satyart.beautify(plot)` | `satyart.export("out.html", fig=plot)` | Static needs `selenium`; `.pdf` unsupported |
-| **PyECharts** | `satyart.beautify(chart)` | `satyart.export("out.html", fig=chart)` | `.html` only |
-| **Altair, Polars `.plot`** | `chart = satyart.beautify(chart)` | `satyart.export("out.html", fig=chart)` | Static/vector needs `vl-convert-python` |
-| **Plotnine** | `gg = satyart.beautify(gg)` | `satyart.export("out.png", fig=gg)` | `.html` unsupported |
-| **HoloViews, hvPlot** | `obj = satyart.beautify(obj)` | `satyart.export("out.html", fig=obj)` | Static/vector follows `hv.extension()` backend |
+Positional support:
 
-## Common Errors
+```python
+satyart.beautify(fig)
+satyart.beautify(fig, "premium")
+```
+
+## Declarative return assignment
+
+```python
+chart = satyart.beautify(chart, style="premium")
+```
+
+Use this for Altair, Polars plotting, Plotnine, HoloViews, and hvPlot.
+
+## Native saving
+
+SatyArt only beautifies charts. Save with the library's native API:
+
+```python
+fig.savefig("chart.png", dpi=300)
+```
+
+## Common errors
 
 | Error | Fix |
 |---|---|
-| `NoActiveChartError` | Create/open a chart first or pass `fig=fig`. |
-| `EmptyChartError` | Plot data before calling `beautify()` or `export()`. |
+| `NoActiveChartError` | Create an open chart or pass `target=fig`. |
+| `EmptyChartError` | Add data or axes before beautifying. |
 | `InvalidStyleError` | Use `"normal"` or `"premium"`. |
-| `UnsupportedFormatError` | Choose a format supported by the chart backend. |
-| `InvalidExportOptionError` | Use `1 <= dpi <= 2400`; avoid `transparent=True` on `.jpg`/`.jpeg`/`.html`. |
-| `DestinationExistsError` | Use `overwrite=True` or change destination path. |
-| `MissingExportDependencyError` | Install the missing exporter (`pillow`, `kaleido`, `vl-convert-python`, or `selenium`). |
+| `UnsupportedChartError` | Pass a supported chart object. |
+
+## Supported ecosystems
+
+Matplotlib, Seaborn, Pandas, Plotly, Plotly Express, Altair, Bokeh, PyECharts, Plotnine, HoloViews, hvPlot, Polars, GeoPandas, NetworkX, Yellowbrick, Missingno.

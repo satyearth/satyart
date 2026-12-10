@@ -43,10 +43,10 @@ from satyart.exceptions import (
 
 
 def test_public_api_surface() -> None:
-    assert satyart.__version__ == "0.1.1"
+    assert satyart.__version__ == "0.2.0"
     assert callable(satyart.beautify)
-    assert callable(satyart.export)
-    assert set(satyart.__all__) == {"beautify", "export", "__version__"}
+    assert not hasattr(satyart, "export")
+    assert set(satyart.__all__) == {"beautify", "__version__"}
     assert VALID_STYLES == ("normal", "premium")
 
 

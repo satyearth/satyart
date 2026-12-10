@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "satyart"
-version = "0.1.1"
-description = "One Line. Beautiful Charts. Universal chart beautification and export for Python visualization libraries."
+version = "0.2.0"
+description = "One Line. Beautiful Charts. Universal chart beautification for Python visualization libraries."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md", "src/satyart/fonts/OFL-*.txt"]
@@ -13,7 +13,7 @@ requires-python = ">=3.9"
 authors = [
     {name = "Satyarth Ranjan"}
 ]
-keywords = ["visualization", "charts", "export", "matplotlib", "seaborn", "plotly", "altair", "bokeh", "design", "svg", "pdf"]
+keywords = ["visualization", "charts", "beautification", "matplotlib", "seaborn", "plotly", "altair", "bokeh", "design"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
@@ -45,11 +45,6 @@ bokeh = ["bokeh>=3.0"]
 pyecharts = ["pyecharts>=2.0"]
 holoviews = ["holoviews>=1.16"]
 plotnine = ["plotnine>=0.12"]
-export = [
-    "pillow>=9.0",
-    "kaleido>=0.2.1",
-    "vl-convert-python>=1.3",
-]
 all = [
     "matplotlib>=3.6",
     "seaborn>=0.12",
@@ -61,9 +56,6 @@ all = [
     "holoviews>=1.16",
     "hvplot>=0.9",
     "plotnine>=0.12",
-    "pillow>=9.0",
-    "kaleido>=0.2.1",
-    "vl-convert-python>=1.3",
 ]
 dev = [
     "pytest>=7.0",

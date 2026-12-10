@@ -5,7 +5,6 @@ from __future__ import annotations
 import math
 import sys
 import weakref
-from pathlib import Path
 from typing import Any
 
 from satyart.adapters.base import BackendAdapter
@@ -21,10 +20,7 @@ from satyart.design.tokens import SatyArtTokens, StyleName, resolve_style_tokens
 from satyart.design.typography import resolve_installed_matplotlib_font
 from satyart.exceptions import (
     EmptyChartError,
-    ExportError,
-    MissingExportDependencyError,
     NoActiveChartError,
-    UnsupportedFormatError,
 )
 from satyart.styling import has_mro_prefix
 
@@ -357,7 +353,6 @@ class MatplotlibAdapter(BackendAdapter):
     """Adapter for Matplotlib and Matplotlib-backed visualization ecosystems."""
 
     name = "matplotlib"
-    export_formats = ("png", "jpg", "jpeg", "svg", "pdf", "webp")
 
     def can_handle(self, target: Any) -> bool:
         if has_mro_prefix(target, "matplotlib.figure"):
@@ -409,86 +404,14 @@ class MatplotlibAdapter(BackendAdapter):
             raise EmptyChartError(f"No Matplotlib figure resolved for {action}.")
         return fig, axes
 
-    def export(
-        self,
-        target: Any,
-        stage_path: Path,
-        fmt: str,
-        *,
-        dpi: int = 300,
-        transparent: bool = False,
-        _allow_closed: bool = False,
-    ) -> None:
-        fig, _axes = self._resolve_figure(target, action="export")
-        if not _allow_closed and _is_closed_pyplot_figure(fig):
-            raise NoActiveChartError(
-                "The Matplotlib figure has already been closed and cannot be exported."
-            )
-
-        if fmt in ("jpg", "jpeg", "webp"):
-            try:
-                from PIL import Image  # noqa: F401
-            except ImportError as exc:
-                raise MissingExportDependencyError(
-                    f"Exporting to '.{fmt}' requires optional `pillow`. "
-                    "Install via: pip install pillow"
-                ) from exc
-
-        supported = {k.lower() for k in fig.canvas.get_supported_filetypes()}
-        if fmt not in supported:
-            raise UnsupportedFormatError(
-                f"Active Matplotlib canvas backend does not support exporting '.{fmt}'."
-            )
-
-        import matplotlib as mpl
-
-        fc = fig.get_facecolor()
-        if transparent:
-            facecolor: Any = "none"
-        elif fmt in ("jpg", "jpeg"):
-            try:
-                r, g, b, _ = mpl.colors.to_rgba(fc)
-                facecolor = (r, g, b, 1.0)
-            except Exception:
-                facecolor = "#FFFFFF"
-        else:
-            facecolor = fc
-
-        try:
-            ctx = (
-                mpl.rc_context({"svg.fonttype": "path", "pdf.fonttype": 42})
-                if fmt in ("svg", "pdf")
-                else None
-            )
-            if ctx is not None:
-                with ctx:
-                    fig.savefig(
-                        stage_path,
-                        format=fmt,
-                        dpi=dpi,
-                        transparent=transparent,
-                        facecolor=facecolor,
-                        edgecolor="none",
-                        bbox_inches="tight",
-                        pad_inches=0.14,
-                    )
-            else:
-                fig.savefig(
-                    stage_path,
-                    format=fmt,
-                    dpi=dpi,
-                    transparent=transparent,
-                    facecolor=facecolor,
-                    edgecolor="none",
-                    bbox_inches="tight",
-                    pad_inches=0.14,
-                )
-        except Exception as exc:
-            raise ExportError(f"Matplotlib export to '.{fmt}' failed: {exc}") from exc
-
     def beautify(self, target: Any, style: StyleName = "normal") -> Any:
         tokens = resolve_style_tokens(style)
         fig, axes = self._resolve_figure(target, action="beautify")
+        if _is_closed_pyplot_figure(fig):
+            raise NoActiveChartError(
+                "The Matplotlib figure has already been closed. "
+                "Run satyart.beautify() before closing the figure or calling plt.show()."
+            )
 
         # Idempotency check: skip axes already formatted in this exact style
         axes_to_style = [

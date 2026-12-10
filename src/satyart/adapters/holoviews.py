@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any
 
 from satyart.adapters.base import BackendAdapter
 from satyart.design.tokens import SatyArtTokens, StyleName, resolve_style_tokens
-from satyart.exceptions import ExportError, UnsupportedFormatError
 from satyart.styling import BeautifiedRegistry, has_mro_prefix
 
 _BEAUTIFIED_HV = BeautifiedRegistry()
@@ -17,63 +15,9 @@ class HoloViewsAdapter(BackendAdapter):
     """Adapter for HoloViews and hvPlot visualization objects."""
 
     name = "holoviews"
-    export_formats = ("png", "jpg", "jpeg", "svg", "pdf", "webp", "html")
 
     def can_handle(self, target: Any) -> bool:
         return has_mro_prefix(target, "holoviews.core")
-
-    def export(
-        self,
-        target: Any,
-        stage_path: Path,
-        fmt: str,
-        *,
-        dpi: int = 300,
-        transparent: bool = False,
-    ) -> None:
-        import holoviews as hv
-
-        backend = hv.Store.current_backend
-        if fmt == "html":
-            try:
-                try:
-                    hv.save(target, str(stage_path), fmt="html", resources="inline")
-                except TypeError:
-                    hv.save(target, str(stage_path), fmt="html")
-            except Exception as exc:
-                raise ExportError(f"HoloViews HTML export failed: {exc}") from exc
-            return
-
-        if backend == "matplotlib":
-            import matplotlib.pyplot as plt
-            from satyart.adapters.matplotlib import MatplotlibAdapter
-
-            fig = None
-            try:
-                fig = hv.render(target, backend="matplotlib")
-                MatplotlibAdapter().export(
-                    fig, stage_path, fmt, dpi=dpi, transparent=transparent, _allow_closed=True
-                )
-            finally:
-                if fig is not None:
-                    plt.close(fig)
-            return
-
-        if backend == "bokeh":
-            if fmt == "pdf":
-                raise UnsupportedFormatError(
-                    "HoloViews with the active 'bokeh' backend does not support PDF export. "
-                    "Use `hv.extension('matplotlib')` for vector PDF or export to '.html'."
-                )
-            from satyart.adapters.bokeh import BokehAdapter
-
-            plot = hv.render(target, backend="bokeh")
-            BokehAdapter().export(plot, stage_path, fmt, dpi=dpi, transparent=transparent)
-            return
-
-        raise UnsupportedFormatError(
-            f"HoloViews active backend '{backend}' does not support exporting '.{fmt}'."
-        )
 
     def beautify(self, target: Any, style: StyleName = "normal") -> Any:
         tokens = resolve_style_tokens(style)

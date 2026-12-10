@@ -2,6 +2,20 @@
 
 All notable changes to **SatyArt** (`satyart`) will be documented in this file.
 
+## [0.2.0]
+
+### Breaking change
+
+- Removed `satyart.export()` and all export-specific implementation, adapter methods, exceptions, optional dependencies, tests, examples, and documentation.
+- SatyArt now has one public functional API: `satyart.beautify(target=None, style="normal")`.
+- Users should save charts with their plotting library's native functionality. Previous releases remain available for users who need the old export API.
+
+### Changed
+
+- Updated package metadata and documentation for a focused chart-beautification-only release.
+- Preserved Normal and Premium styles, bundled fonts, 16 visualization ecosystems, idempotency, style switching, and data/axis integrity.
+- Added explicit coverage for all six primary beautify usage forms, positional arguments, closed figures, and absence of the export API.
+
 ## [0.1.1]
 
 - Simplified the README with examples for both free styles and every export option, plus before-and-after chart previews.

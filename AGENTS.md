@@ -1,47 +1,57 @@
-# AGENTS.md — SatyArt Engineering Guide
+# SatyArt Engineering Guide
 
 ## Project Identity
-- **Package:** `satyart` (`0.1.1`) — *"One Line. Beautiful Charts."*
-- **Mission:** Universal Python chart beautification library transforming existing charts across Python plotting ecosystems into consistent, cohesive standalone charts without altering underlying data or analytical meaning.
-- **Public API (Strict):**
-  - `satyart.beautify(target=None, style="normal")` — implemented (`"normal"` default; `"premium"` free built-in alternative).
-  - `satyart.export(path, fig=None, dpi=300, transparent=False, *, overwrite=True)` — implemented (`png`, `jpg`, `jpeg`, `svg`, `pdf`, `html`, `webp`).
-  - Always use `import satyart` (no aliases) in documentation, examples, and tests.
-  - Strictly two built-in styles (`"normal"` and `"premium"`). Both are completely free. Do not expose additional styles (`signature`, `editorial`, etc.), custom theme builders, subscriptions, telemetry, cloud calls, or runtime font downloads.
 
-## Master Design Source of Truth
-- Follow [references/DESIGN_SPEC.md](references/DESIGN_SPEC.md), backed by:
-  - **`normal` (default — Botanical Terracotta):** [references/design-exploration-v2/direction_3_botanical_terracotta.png](references/design-exploration-v2/direction_3_botanical_terracotta.png)
-    - Ground/Surface `#FAF8F4`, Burnt Terracotta `#C85032`, Forest Pine `#1F6E58`, Honey Saffron `#D99B26`, Aubergine `#5C4D7D`, `DM Sans` typography, subtle dotted gridlines `#E6E0D6`, baseline `#8C8478`.
-  - **`premium` (free — Premium Editorial):** [references/design-exploration/direction_2_premium_editorial.png](references/design-exploration/direction_2_premium_editorial.png)
-    - Paper Ground `#F5F3ED`, Plate Surface `#FFFEFB`, Indigo `#3C3499`, Teal `#0E8B7A`, Gold `#C88919`, Coral `#CC5547`, `Lora` serif titles + `Inter` sans body, `#181A20` top accent rule, subtle dotted gridlines `#EAE6DC`, baseline `#8E897C`.
+- Package: `satyart` (`0.2.0`) — "One Line. Beautiful Charts."
+- Mission: Beautify existing charts across Python visualization ecosystems without changing data or analytical meaning.
+- Public API: only `satyart.beautify(target=None, style="normal")` and `satyart.__version__`.
+- `satyart.export()` was removed in 0.2.0. Users save charts with their plotting library's native functionality.
+- Always use `import satyart` without aliases.
+- Only two free built-in styles: `"normal"` and `"premium"`.
 
-## Architecture Rules
-- **Source Layout (`src/`):**
-  - `src/satyart/core.py` — `beautify` and `export` core entry points.
-  - `src/satyart/export.py` — centralized export validation, atomic staging writes (`os.replace`), integrity checks, and Raster conversion helper.
-  - `src/satyart/detection.py` — safe backend & chart target detection (no blind object scanning).
-  - `src/satyart/exceptions.py` — actionable exceptions (`SatyArtError`, `NoActiveChartError`, `EmptyChartError`, `UnsupportedChartError`, `BackendUnavailableError`, `InvalidStyleError`, `ExportError`, `InvalidDestinationError`, `DestinationExistsError`, `UnsupportedFormatError`, `InvalidExportOptionError`, `MissingExportDependencyError`).
-  - `src/satyart/design/` — centralized dual-style definitions in `tokens.py`, `palette.py`, `typography.py`.
-  - `src/satyart/fonts/` — bundled OFL-1.1 static `.ttf` fonts (`DM Sans`, `Lora`, `Inter`) + license files.
-  - `src/satyart/adapters/` — shared `BackendAdapter` interface + `matplotlib.py`, `plotly.py`, `altair.py`, `bokeh.py`, `pyecharts.py`, `holoviews.py`, `plotnine.py`.
-  - `src/satyart/styling/` — shared chart-classification helpers and `BeautifiedRegistry` style tracking.
-- **Lazy Imports & Optional Dependencies:**
-  - Core package requires **zero** heavy plotting dependencies at import time (pure Python + `typing`).
-  - All visualization backends and Matplotlib bundled font registrations run lazily inside adapters when needed.
-- **Idempotency & Bidirectional Style Switching:**
-  - Repeated `satyart.beautify(fig, style=...)` calls MUST be idempotent.
-  - Switching `normal -> premium` and `premium -> normal` cleanly updates colors, typography, rules, and helper artists without duplicating labels, lines, tracks, or legends.
-- **Data Integrity:**
-  - Never alter data arrays, bar heights, line coordinates, scatter points, heatmap values, category ordering, error bars, axis scales (e.g. log), or semantic user colors. Never fabricate subtitles, units, statistics, or artificial gauge tracks on unbounded scales.
+## Design Source of Truth
 
-## Development & Verification Workflow
-1. Check [docs/BLUEPRINT.md](docs/BLUEPRINT.md) and [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) before modifying code.
-2. Run `pytest` after changes (`python -m pytest`).
-3. Never claim compatibility for any library or chart type without verified tests or explicit inspection of limitations documented in `docs/COMPATIBILITY.md`.
-4. Update `docs/COMPATIBILITY.md`, `docs/EXPORT_COMPATIBILITY.md`, `docs/BLUEPRINT.md`, `references/DESIGN_SPEC.md`, `README.md`, `CHANGELOG.md`, and `AGENTS.md` whenever supported behavior, tests, or APIs change.
+Follow `references/DESIGN_SPEC.md` and the approved previews:
 
-## Git & Security Workflow
-- **Branch:** Work directly on `main` (`origin`: `https://github.com/satyearth/satyart.git`). Do not create unnecessary branches or pull requests.
-- **Safety:** Never force-push (`git push --force` is forbidden). Never publish to PyPI unless explicitly instructed.
-- **Pre-Push Security Check:** Verify `git status` and scan tracked files to ensure zero credentials, `.env` files, personal secrets, machine paths, virtual environments, caches, or build artifacts (`dist/`, `build/`, `*.egg-info/`) are included.
+- Normal (Botanical Terracotta): `#FAF8F4`, `#C85032`, `#1F6E58`, `#D99B26`, `#5C4D7D`, DM Sans.
+- Premium (Premium Editorial): `#F5F3ED`, `#FFFEFB`, `#3C3499`, `#0E8B7A`, `#C88919`, `#CC5547`, Lora headings, Inter body.
+
+## Architecture
+
+- `src/satyart/core.py`: public `beautify` entry point.
+- `src/satyart/detection.py`: safe backend and target detection.
+- `src/satyart/exceptions.py`: actionable beautification exceptions.
+- `src/satyart/design/`: centralized dual-style tokens, palettes, and typography.
+- `src/satyart/fonts/`: bundled OFL-1.1 static fonts and notices.
+- `src/satyart/adapters/`: backend adapter interface and implementations.
+- `src/satyart/styling/`: chart classification and style tracking.
+
+Core imports remain dependency-free. Plotting libraries and Matplotlib font registration are loaded lazily only when needed.
+
+## Required Behavior
+
+- Preserve chart data, axis scales, labels, chart types, semantic user colors, and interactivity.
+- Support Matplotlib, Seaborn, Pandas, Plotly, Plotly Express, Altair, Bokeh, PyECharts, Plotnine, HoloViews, hvPlot, Polars, GeoPandas, NetworkX, Yellowbrick, and Missingno.
+- Repeated beautification is idempotent.
+- Normal and Premium switching removes stale helper artists and never duplicates legends, lines, tracks, or labels.
+- Do not mutate global Matplotlib configuration or IPython configuration.
+- Active Matplotlib detection applies only to open, registered pyplot figures.
+- Explicit targets are required for non-Matplotlib backends.
+- Closed figures raise `NoActiveChartError` with a beginner-friendly explanation.
+- No telemetry, network calls, API keys, runtime font downloads, paid features, or additional public APIs.
+
+## Development Workflow
+
+1. Read `docs/BLUEPRINT.md` and `docs/COMPATIBILITY.md`.
+2. Make surgical changes that preserve existing behavior.
+3. Run `python -m pytest`.
+4. Run the relevant lint/type checks available in the repository.
+5. Update directly related documentation and changelog entries.
+6. Verify package metadata, bundled fonts/licenses, clean installation, and release distributions.
+
+## Git and Security
+
+- Work directly on `main`; do not create unnecessary branches or pull requests.
+- Never force-push or publish to PyPI unless explicitly instructed.
+- Do not commit credentials, `.env` files, personal paths, virtual environments, caches, or build artifacts.
+- Scan tracked files before push.

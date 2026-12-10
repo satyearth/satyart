@@ -25,27 +25,3 @@ class BackendUnavailableError(SatyArtError):
 
 class InvalidStyleError(SatyArtError, ValueError):
     """Raised when an unknown visual style name is supplied to ``satyart.beautify()``."""
-
-
-class ExportError(SatyArtError):
-    """Base exception raised when ``satyart.export()`` cannot complete safely."""
-
-
-class InvalidDestinationError(ExportError, ValueError):
-    """Raised when the export destination path or parent directory is invalid."""
-
-
-class DestinationExistsError(ExportError, FileExistsError):
-    """Raised when the export file already exists and ``overwrite=False``."""
-
-
-class UnsupportedFormatError(ExportError, ValueError):
-    """Raised when a requested file format is unsupported overall or by the chart backend."""
-
-
-class InvalidExportOptionError(ExportError, ValueError):
-    """Raised when export options such as ``dpi`` or ``transparent`` are invalid or incompatible."""
-
-
-class MissingExportDependencyError(BackendUnavailableError, ExportError):
-    """Raised when an optional export dependency (e.g. Kaleido, vl-convert-python) is missing."""

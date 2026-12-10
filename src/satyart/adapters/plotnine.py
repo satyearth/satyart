@@ -3,14 +3,12 @@
 from __future__ import annotations
 
 import copy
-from pathlib import Path
 from typing import Any
 
 from satyart.adapters.base import BackendAdapter
 from satyart.design.palette import is_default_library_color, remap_default_library_color
 from satyart.design.tokens import StyleName, resolve_style_tokens
 from satyart.design.typography import resolve_installed_matplotlib_font
-from satyart.exceptions import ExportError
 from satyart.styling import BeautifiedRegistry, has_mro_prefix
 
 _BEAUTIFIED_GGPLOT = BeautifiedRegistry()
@@ -34,36 +32,9 @@ class PlotnineAdapter(BackendAdapter):
     """Adapter for Plotnine ``ggplot`` objects."""
 
     name = "plotnine"
-    export_formats = ("png", "jpg", "jpeg", "svg", "pdf", "webp")
 
     def can_handle(self, target: Any) -> bool:
         return has_mro_prefix(target, "plotnine") and hasattr(target, "theme")
-
-    def export(
-        self,
-        target: Any,
-        stage_path: Path,
-        fmt: str,
-        *,
-        dpi: int = 300,
-        transparent: bool = False,
-    ) -> None:
-        import matplotlib.pyplot as plt
-        from satyart.adapters.matplotlib import MatplotlibAdapter
-
-        fig = None
-        try:
-            fig = target.draw()
-            MatplotlibAdapter().export(
-                fig, stage_path, fmt, dpi=dpi, transparent=transparent, _allow_closed=True
-            )
-        except Exception as exc:
-            if isinstance(exc, ExportError):
-                raise
-            raise ExportError(f"Plotnine export to '.{fmt}' failed: {exc}") from exc
-        finally:
-            if fig is not None:
-                plt.close(fig)
 
     def beautify(self, target: Any, style: StyleName = "normal") -> Any:
         tokens = resolve_style_tokens(style)

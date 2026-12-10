@@ -16,6 +16,7 @@ import pytest
 import satyart
 from satyart.design import NORMAL_TOKENS, PREMIUM_TOKENS, resolve_style_tokens
 from satyart.design.palette import rgba_to_hex
+from satyart.exceptions import NoActiveChartError
 
 
 @pytest.fixture(autouse=True)
@@ -47,6 +48,28 @@ def test_multiple_figures_auto_targets_active_only() -> None:
     assert rgba_to_hex(ax2.patches[0].get_facecolor()) == NORMAL_TOKENS.primary
     # fig1 untouched
     assert rgba_to_hex(ax1.patches[0].get_facecolor()) != NORMAL_TOKENS.primary
+
+
+def test_all_primary_usage_forms_and_positional_arguments() -> None:
+    fig, ax = plt.subplots()
+    ax.bar(["A", "B"], [10, 20])
+
+    assert satyart.beautify() is fig
+    assert rgba_to_hex(ax.patches[0].get_facecolor()) == NORMAL_TOKENS.primary
+
+    assert satyart.beautify(style="normal") is fig
+    assert satyart.beautify(style="premium") is fig
+    assert rgba_to_hex(ax.patches[0].get_facecolor()) == PREMIUM_TOKENS.primary
+
+    explicit_fig, explicit_ax = plt.subplots()
+    explicit_ax.bar(["A", "B"], [10, 20])
+    assert satyart.beautify(target=explicit_fig) is explicit_fig
+    assert satyart.beautify(target=explicit_fig, style="normal") is explicit_fig
+    assert satyart.beautify(target=explicit_fig, style="premium") is explicit_fig
+
+    assert satyart.beautify(explicit_fig) is explicit_fig
+    assert satyart.beautify(explicit_fig, "normal") is explicit_fig
+    assert rgba_to_hex(explicit_ax.patches[0].get_facecolor()) == NORMAL_TOKENS.primary
 
 
 @pytest.mark.parametrize("style", ["normal", "premium"])
@@ -159,6 +182,15 @@ def test_unbounded_horizontal_bar_does_not_fabricate_gauge_tracks() -> None:
     satyart.beautify(fig, style="normal")
     added_tracks = [p for p in ax.patches if getattr(p, "_satyart_added", False)]
     assert added_tracks == []
+
+
+def test_closed_explicit_figure_raises_beginner_friendly_error() -> None:
+    fig, ax = plt.subplots()
+    ax.plot([1, 2, 3])
+    plt.close(fig)
+
+    with pytest.raises(NoActiveChartError, match="closed"):
+        satyart.beautify(fig)
 
 
 def test_bidirectional_style_switching_and_idempotency() -> None:

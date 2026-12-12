@@ -13,6 +13,7 @@ import pytest
 import seaborn as sns
 
 import satyart
+from satyart.adapters.matplotlib import _legend_handles
 from satyart.design import NORMAL_TOKENS, PREMIUM_TOKENS, resolve_style_tokens
 from satyart.design.palette import rgba_to_hex
 
@@ -81,7 +82,7 @@ def test_seaborn_plots_and_grids(style: str) -> None:
     sns.ecdfplot(data=df_ecdf, x="score", hue="group", ax=ax_ecdf)
     satyart.beautify(fig_ecdf, style=style)
     leg = ax_ecdf.get_legend()
-    leg_map = {t.get_text(): h.get_color() for t, h in zip(leg.get_texts(), leg.legend_handles)}
+    leg_map = {t.get_text(): h.get_color() for t, h in zip(leg.get_texts(), _legend_handles(leg))}
     assert leg_map == {"A": tokens.primary, "B": tokens.secondary}
     for line in ax_ecdf.lines:
         if getattr(line, "_satyart_added", False):

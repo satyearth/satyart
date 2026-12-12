@@ -14,6 +14,7 @@ import numpy as np
 import pytest
 
 import satyart
+from satyart.adapters.matplotlib import _legend_handles
 from satyart.design import NORMAL_TOKENS, PREMIUM_TOKENS, resolve_style_tokens
 from satyart.design.palette import rgba_to_hex
 from satyart.exceptions import NoActiveChartError
@@ -204,10 +205,10 @@ def test_bidirectional_style_switching_and_idempotency() -> None:
     # Repeat normal -> strictly idempotent
     satyart.beautify(fig, style="normal")
     normal_tracks_1 = len([p for p in ax.patches if getattr(p, "_satyart_added", False)])
-    normal_lines_1 = len([l for l in ax.lines if getattr(l, "_satyart_added", False)])
+    normal_lines_1 = len([line for line in ax.lines if getattr(line, "_satyart_added", False)])
     satyart.beautify(fig, style="normal")
     assert len([p for p in ax.patches if getattr(p, "_satyart_added", False)]) == normal_tracks_1
-    assert len([l for l in ax.lines if getattr(l, "_satyart_added", False)]) == normal_lines_1
+    assert len([line for line in ax.lines if getattr(line, "_satyart_added", False)]) == normal_lines_1
     assert rgba_to_hex(bars[0].get_facecolor()) == NORMAL_TOKENS.primary
 
     # Switch normal -> premium cleanly (no stale normal tracks, no duplicate lines)
@@ -345,7 +346,7 @@ def test_overlapping_area_fills_avoid_mud_and_switch_cleanly(style: str) -> None
     # Curve strokes stay strictly above fills
     assert l1.get_zorder() >= 2.6 and l2.get_zorder() >= 2.6
     # Second series pastel wash stays cleanly biased toward secondary pigment (green/teal > red)
-    r2, g2, b2, _ = p2.get_facecolor()[0]
+    r2, g2, _, _ = p2.get_facecolor()[0]
     assert g2 >= r2
 
     # Switch cleanly to opposite style
@@ -417,17 +418,17 @@ def test_small_figure_legend_spacing_and_donut_circular_markers() -> None:
     leg_d = ax_d.legend(["A · 42%", "B · 29%", "C · 29%"], ncol=3)
     satyart.beautify(fig_d, style="normal")
     fig_d.canvas.draw()
-    assert all(isinstance(h, mpatches.Circle) for h in leg_d.legend_handles)
-    assert rgba_to_hex(leg_d.legend_handles[0].get_facecolor()) == NORMAL_TOKENS.primary
+    assert all(isinstance(h, mpatches.Circle) for h in _legend_handles(leg_d))
+    assert rgba_to_hex(_legend_handles(leg_d)[0].get_facecolor()) == NORMAL_TOKENS.primary
 
     satyart.beautify(fig_d, style="premium")
     fig_d.canvas.draw()
-    assert all(isinstance(h, mpatches.Circle) for h in leg_d.legend_handles)
-    assert rgba_to_hex(leg_d.legend_handles[0].get_facecolor()) == PREMIUM_TOKENS.primary
+    assert all(isinstance(h, mpatches.Circle) for h in _legend_handles(leg_d))
+    assert rgba_to_hex(_legend_handles(leg_d)[0].get_facecolor()) == PREMIUM_TOKENS.primary
 
     # Regular bar chart keeps non-circular swatches
     fig_b, ax_b = plt.subplots()
     ax_b.bar([0, 1], [10, 20], label="Bars")
     leg_b = ax_b.legend()
     satyart.beautify(fig_b, style="normal")
-    assert not isinstance(leg_b.legend_handles[0], mpatches.Circle)
+    assert not isinstance(_legend_handles(leg_b)[0], mpatches.Circle)

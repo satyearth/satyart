@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import inspect
 from typing import Any
 
 from satyart.adapters.base import BackendAdapter
@@ -19,7 +20,7 @@ def _is_discrete_mapping(data: Any, col: Any) -> bool:
         return False
     try:
         series = data[col]
-    except Exception:
+    except (KeyError, IndexError, TypeError):
         return False
     dtype = getattr(series, "dtype", None)
     if dtype is None:
@@ -38,14 +39,17 @@ class PlotnineAdapter(BackendAdapter):
 
     def beautify(self, target: Any, style: StyleName = "normal") -> Any:
         tokens = resolve_style_tokens(style)
-        if _BEAUTIFIED_GGPLOT.contains(target, style=tokens.name):
-            return target
+        already_styled = _BEAUTIFIED_GGPLOT.contains(target, style=tokens.name)
 
         import plotnine as p9
 
         title_font = resolve_installed_matplotlib_font(style=tokens.name, role="title")[0]
         body_font = resolve_installed_matplotlib_font(style=tokens.name, role="body")[0]
 
+        parameters = inspect.signature(p9.theme).parameters
+        spacing = "legend_entry_spacing" if (
+            "legend_entry_spacing_x" in parameters and "legend_key_spacing_x" not in parameters
+        ) else "legend_key_spacing"
         satyart_theme = p9.theme(
             plot_background=p9.element_rect(fill=tokens.figure_bg, color="none"),
             panel_background=p9.element_rect(fill=tokens.surface, color="none"),
@@ -74,8 +78,7 @@ class PlotnineAdapter(BackendAdapter):
             legend_background=p9.element_rect(fill="none", color="none"),
             legend_key=p9.element_rect(fill="none", color="none"),
             legend_key_size=11,
-            legend_key_spacing_x=10,
-            legend_key_spacing_y=5,
+            **{f"{spacing}_x": 10, f"{spacing}_y": 5},
             legend_title=p9.element_text(
                 family=body_font,
                 color=tokens.text_primary,
@@ -88,7 +91,7 @@ class PlotnineAdapter(BackendAdapter):
                 size=tokens.legend_size_pt,
             ),
         )
-        styled = copy.deepcopy(target)
+        styled = target if already_styled else copy.deepcopy(target)
         # Drop previously injected SatyArt manual scales in-place to preserve Plotnine's Scales object
         existing_scales = getattr(styled, "scales", None)
         if existing_scales is not None and hasattr(existing_scales, "__len__"):
@@ -96,7 +99,7 @@ class PlotnineAdapter(BackendAdapter):
                 if getattr(existing_scales[idx], "_satyart_added", False):
                     del existing_scales[idx]
 
-        styled = styled + satyart_theme
+        styled += satyart_theme
 
         mapping = getattr(styled, "mapping", {}) or {}
         data = getattr(styled, "data", None)
@@ -109,7 +112,7 @@ class PlotnineAdapter(BackendAdapter):
             if hasattr(p9, "scale_fill_manual"):
                 sc_fill = p9.scale_fill_manual(values=list(tokens.series_palette) * 4)
                 setattr(sc_fill, "_satyart_added", True)
-                styled = styled + sc_fill
+                styled += sc_fill
         if (
             ("color" in mapping or "colour" in mapping)
             and "color" not in scale_aesthetics
@@ -119,7 +122,7 @@ class PlotnineAdapter(BackendAdapter):
             if _is_discrete_mapping(data, col_name) and hasattr(p9, "scale_color_manual"):
                 sc_col = p9.scale_color_manual(values=list(tokens.series_palette) * 4)
                 setattr(sc_col, "_satyart_added", True)
-                styled = styled + sc_col
+                styled += sc_col
 
         for layer in getattr(styled, "layers", []):
             geom = getattr(layer, "geom", None)

@@ -38,7 +38,8 @@ def _render_statistical_grid(style: str | None = None) -> plt.Figure:
     ax.set_title("Histogram")
 
     ax = axes[0, 1]
-    ax.boxplot([d1[:60], d2[:60], rng.normal(58, 8, size=60)], tick_labels=["G1", "G2", "G3"])
+    ax.boxplot([d1[:60], d2[:60], rng.normal(58, 8, size=60)])
+    ax.set_xticks([1, 2, 3], ["G1", "G2", "G3"])
     ax.set_title("Box plot")
 
     ax = axes[0, 2]

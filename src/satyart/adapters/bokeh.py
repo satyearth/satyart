@@ -13,9 +13,7 @@ from satyart.design.palette import (
 )
 from satyart.design.tokens import STYLE_TOKENS, StyleName, resolve_style_tokens
 from satyart.design.typography import web_font_family
-from satyart.styling import BeautifiedRegistry, has_mro_prefix
-
-_BEAUTIFIED_PLOTS = BeautifiedRegistry()
+from satyart.styling import has_mro_prefix
 
 _SATYART_HEATMAP_LISTS = {
     tuple(col.upper() for col in tok.heatmap_stops) for tok in STYLE_TOKENS.values()
@@ -27,7 +25,7 @@ def _is_default_bokeh_color(color: Any) -> bool:
         return True
     if isinstance(color, str):
         c = color.strip()
-        if c.lower() in ("navy", "blue", "#1f77b4", "black"):
+        if c.lower() == "#1f77b4":
             return True
         if c.startswith("#") and len(c) == 7:
             return is_default_library_color(c)
@@ -58,9 +56,7 @@ class BokehAdapter(BackendAdapter):
         tokens = resolve_style_tokens(style)
         plots = self._collect_plots(target)
         for plot in plots:
-            if not _BEAUTIFIED_PLOTS.contains(plot, style=tokens.name):
-                self._style_plot(plot, style=tokens.name)
-                _BEAUTIFIED_PLOTS.add(plot, style=tokens.name)
+            self._style_plot(plot, style=tokens.name)
         return target
 
     def _collect_plots(self, obj: Any) -> list[Any]:
@@ -186,9 +182,12 @@ class BokehAdapter(BackendAdapter):
                 if hasattr(glyph, "line_color"):
                     glyph.line_color = None
                 if hasattr(glyph, "border_radius"):
-                    glyph.border_radius = (
-                        (bar_r, bar_r, 0, 0) if gtype == "VBar" else (0, bar_r, bar_r, 0)
-                    )
+                    glyph.border_radius = {
+                        "top_left": bar_r if gtype == "VBar" else 0,
+                        "top_right": bar_r,
+                        "bottom_left": 0,
+                        "bottom_right": bar_r if gtype == "HBar" else 0,
+                    }
                 series_idx += 1
 
             elif gtype == "Line":
@@ -212,16 +211,14 @@ class BokehAdapter(BackendAdapter):
                 series_idx += 1
 
             elif gtype in ("VArea", "Patch"):
-                was_auto = "satyart_area_auto" in getattr(r, "tags", [])
                 cur_fc = getattr(glyph, "fill_color", None)
-                if was_auto:
+                logical_col: str | None
+                if cur_fc is not None and cur_fc == getattr(r, "_satyart_fill", None):
                     logical_col = series_color(area_idx, style=tokens.name)
                 elif _is_default_bokeh_color(cur_fc):
                     logical_col = _remap_bokeh_color(cur_fc, series_idx, tokens.name)
-                    if hasattr(r, "tags") and "satyart_area_auto" not in r.tags:
-                        r.tags = list(r.tags) + ["satyart_area_auto"]
                 else:
-                    logical_col = cur_fc if isinstance(cur_fc, str) and cur_fc.startswith("#") else None
+                    logical_col = None
 
                 if logical_col is not None:
                     fill_hex, fill_alpha = resolve_area_fill_spec(
@@ -233,6 +230,7 @@ class BokehAdapter(BackendAdapter):
                     )
                     if hasattr(glyph, "fill_color"):
                         glyph.fill_color = fill_hex
+                        r._satyart_fill = fill_hex
                     if hasattr(glyph, "fill_alpha"):
                         glyph.fill_alpha = fill_alpha
                     if hasattr(glyph, "line_color") and gtype == "VArea":
@@ -294,20 +292,17 @@ class BokehAdapter(BackendAdapter):
                     cm.palette = list(tokens.heatmap_stops)
 
         if detected_color_mapper is not None and not existing_colorbars and hasattr(plot, "add_layout"):
-            try:
-                from bokeh.models import ColorBar
+            from bokeh.models.annotations.legends import ColorBar
 
-                cb = ColorBar(
-                    color_mapper=detected_color_mapper,
-                    width=10,
-                    padding=6,
-                    background_fill_alpha=0.0,
-                    major_tick_line_color=None,
-                    bar_line_color=None,
-                    major_label_text_color=tokens.text_secondary,
-                    major_label_text_font=body_font,
-                    major_label_text_font_size=f"{max(tokens.tick_size_px - 1, 10)}px",
-                )
-                plot.add_layout(cb, "right")
-            except Exception:
-                pass
+            cb = ColorBar(
+                color_mapper=detected_color_mapper,
+                width=10,
+                padding=6,
+                background_fill_alpha=0.0,
+                major_tick_line_color=None,
+                bar_line_color=None,
+                major_label_text_color=tokens.text_secondary,
+                major_label_text_font=body_font,
+                major_label_text_font_size=f"{max(tokens.tick_size_px - 1, 10)}px",
+            )
+            plot.add_layout(cb, "right")

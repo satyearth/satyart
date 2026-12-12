@@ -27,11 +27,11 @@ class BeautifiedRegistry:
     """Identity-based weak registry tracking the last applied SatyArt style per object."""
 
     def __init__(self) -> None:
-        self._styles: dict[int, str] = {}
+        self._styles: dict[int, tuple[weakref.ReferenceType[Any], str]] = {}
 
     def contains(self, obj: Any, style: str | None = None) -> bool:
         """Return True if ``obj`` was beautified (and matches ``style`` when provided)."""
-        recorded = self._styles.get(id(obj))
+        recorded = self.get_style(obj)
         if recorded is None:
             return False
         if style is None:
@@ -40,15 +40,20 @@ class BeautifiedRegistry:
 
     def get_style(self, obj: Any) -> str | None:
         """Return the last style applied to ``obj``, or ``None`` if untracked."""
-        return self._styles.get(id(obj))
+        entry = self._styles.get(id(obj))
+        return entry[1] if entry is not None and entry[0]() is obj else None
 
     def add(self, obj: Any, style: str = "normal") -> None:
         """Record ``style`` for ``obj`` and automatically remove entry on GC."""
         oid = id(obj)
-        already = oid in self._styles
-        self._styles[oid] = style
-        if not already:
-            try:
-                weakref.finalize(obj, self._styles.pop, oid, None)
-            except TypeError:
-                pass
+
+        def discard(ref: weakref.ReferenceType[Any]) -> None:
+            entry = self._styles.get(oid)
+            if entry is not None and entry[0] is ref:
+                del self._styles[oid]
+
+        try:
+            reference = weakref.ref(obj, discard)
+        except TypeError:
+            return
+        self._styles[oid] = (reference, style)

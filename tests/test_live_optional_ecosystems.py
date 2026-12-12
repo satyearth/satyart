@@ -88,7 +88,8 @@ def test_geopandas_live_both_styles() -> None:
 
 def test_yellowbrick_live_both_styles() -> None:
     pytest.importorskip("yellowbrick")
-    from yellowbrick.features import PCA as YBPCA, Rank2D
+    from yellowbrick.features import PCA as YBPCA
+    from yellowbrick.features import Rank2D
 
     rng = np.random.default_rng(42)
     X = rng.normal(size=(40, 4))

@@ -93,7 +93,7 @@ def _is_sequence_of_axes(target: Any) -> bool:
     if has_mro_prefix(target, "numpy"):
         try:
             flat = list(target.flat)
-        except Exception:
+        except AttributeError:
             return False
         return bool(flat) and all(has_mro_prefix(item, "matplotlib.axes") for item in flat)
     return False
@@ -120,7 +120,7 @@ def _color_to_hex(color: Any) -> str | None:
 
         rgba = mcolors.to_rgba(color)
         return rgba_to_hex(rgba)
-    except Exception:
+    except (TypeError, ValueError):
         return None
 
 
@@ -130,25 +130,6 @@ def _legend_handles(legend: Any) -> list[Any]:
     if handles is None:
         handles = getattr(legend, "legendHandles", [])
     return list(handles or [])
-
-
-def _active_mpl_cycle_hexes() -> list[str]:
-    """Return normalized hex colors from Matplotlib's active ``axes.prop_cycle``."""
-    try:
-        import matplotlib as mpl
-
-        cycle = mpl.rcParams.get("axes.prop_cycle")
-        if cycle is not None:
-            cols = cycle.by_key().get("color", [])
-            out: list[str] = []
-            for c in cols:
-                hx = _color_to_hex(c)
-                if hx:
-                    out.append(hx)
-            return out
-    except Exception:
-        pass
-    return []
 
 
 def _is_default_or_unassigned(color: Any) -> bool:
@@ -161,7 +142,6 @@ def _is_default_or_unassigned(color: Any) -> bool:
     return (
         is_default_library_color(hx)
         or hx in _EXTRA_DEFAULT_HEX
-        or hx in _active_mpl_cycle_hexes()
     )
 
 
@@ -174,12 +154,11 @@ def _remap_color(
     """Remap a default library cycle or previous SatyArt style color to ``style``."""
     hx = _color_to_hex(color)
     if hx is not None:
+        if any(hx in resolve_style_tokens(st).series_palette for st in ("normal", "premium")):
+            offset = 0
         mapped = remap_default_library_color(hx, offset=offset, style=style)
         if mapped is not None:
             return mapped
-        active = _active_mpl_cycle_hexes()
-        if hx in active:
-            return series_color(active.index(hx) + offset, style=style)
     return series_color(offset + fallback_idx, style=style)
 
 
@@ -256,7 +235,7 @@ def _get_directional_rounded_clip_cls() -> type[Any]:
 
             k = 0.5522847498
             verts: list[tuple[float, float]] = [(x0 + r_bl, y0)]
-            codes: list[int] = [Path.MOVETO]
+            codes = [Path.MOVETO]
 
             verts.append((x1 - r_br, y0))
             codes.append(Path.LINETO)
@@ -339,14 +318,13 @@ def _is_closed_pyplot_figure(fig: Any) -> bool:
     pyplot = sys.modules.get("matplotlib.pyplot")
     if pyplot is None:
         return False
-    if hasattr(fig, "number"):
-        try:
-            num = fig.number
-        except Exception:
-            return False
-        if isinstance(num, int):
-            return not bool(pyplot.fignum_exists(num))
-    return False
+    from matplotlib._pylab_helpers import Gcf
+
+    number = getattr(fig, "number", None)
+    if number is None:
+        return False  # Figure constructed without pyplot.
+    manager = Gcf.figs.get(number)
+    return manager is None or manager.canvas.figure is not fig
 
 
 class MatplotlibAdapter(BackendAdapter):
@@ -407,30 +385,32 @@ class MatplotlibAdapter(BackendAdapter):
     def beautify(self, target: Any, style: StyleName = "normal") -> Any:
         tokens = resolve_style_tokens(style)
         fig, axes = self._resolve_figure(target, action="beautify")
-        if _is_closed_pyplot_figure(fig):
-            raise NoActiveChartError(
-                "The Matplotlib figure has already been closed. "
-                "Run satyart.beautify() before closing the figure or calling plt.show()."
-            )
+        groups: dict[Any, list[Any]] = {}
+        for ax in axes:
+            groups.setdefault(ax.figure, []).append(ax)
+        for owner in groups or [fig]:
+            if _is_closed_pyplot_figure(owner):
+                raise NoActiveChartError(
+                    "The Matplotlib figure has already been closed. "
+                    "Run satyart.beautify() before closing the figure or calling plt.show()."
+                )
+        for owner, selected in groups.items():
+            self._beautify_axes(owner, list(dict.fromkeys(selected)), tokens)
+        return target
 
-        # Idempotency check: skip axes already formatted in this exact style
-        axes_to_style = [
-            ax for ax in axes if getattr(ax, "_satyart_style", None) != tokens.name
-        ]
-        if not axes_to_style and getattr(fig, "_satyart_style", None) == tokens.name:
-            return target
-
+    def _beautify_axes(self, fig: Any, axes: list[Any], tokens: SatyArtTokens) -> None:
         title_fonts = resolve_installed_matplotlib_font(style=tokens.name, role="title")
         body_fonts = resolve_installed_matplotlib_font(style=tokens.name, role="body")
 
         self._style_figure(fig, tokens, title_fonts, body_fonts)
 
-        bbox_series_counter: dict[tuple[float, float, float, float], int] = {}
+        bbox_series_counter: dict[tuple[float, ...], int] = {}
         colorbar_axes = self._find_colorbar_axes(axes)
 
-        for ax in axes_to_style:
-            if getattr(ax, "_satyart_style", None) is not None:
-                self._cleanup_added_artists(ax)
+        for ax in axes:
+            if ax not in fig.axes:
+                continue  # An earlier axis retired this generated colorbar.
+            self._cleanup_added_artists(ax)
 
             if ax in colorbar_axes:
                 self._style_colorbar_axis(ax, tokens, body_fonts)
@@ -457,17 +437,32 @@ class MatplotlibAdapter(BackendAdapter):
             self._finalize_layout(fig, all_axes, colorbar_axes=colorbar_axes)
         setattr(fig, "_satyart_style", tokens.name)
         setattr(fig, "_satyart_beautified", True)
-        return target
 
     def _cleanup_added_artists(self, ax: Any) -> None:
         """Remove helper annotations/lines/tracks added by an earlier SatyArt pass."""
         for coll in (ax.texts, ax.lines, ax.patches):
             for artist in list(coll):
                 if getattr(artist, "_satyart_added", False):
-                    try:
-                        artist.remove()
-                    except Exception:
-                        pass
+                    artist.remove()
+
+        colorbar = getattr(ax, "_satyart_added_colorbar", None)
+        if colorbar is None:
+            return
+        if colorbar.ax not in ax.figure.axes:
+            del ax._satyart_added_colorbar
+        elif colorbar.mappable not in (*ax.images, *ax.collections):
+            # Colorbar.remove uses mappable.axes to restore the owner's geometry.
+            # Artist.remove clears that reference before the next styling pass.
+            mappable = colorbar.mappable
+            detached = mappable.axes is None
+            if detached:
+                mappable.axes = ax
+            try:
+                colorbar.remove()
+            finally:
+                if detached:
+                    mappable.axes = None
+            del ax._satyart_added_colorbar
 
     def _find_colorbar_axes(self, axes: list[Any]) -> set[Any]:
         """Identify auxiliary axes belonging to colorbars."""
@@ -488,8 +483,6 @@ class MatplotlibAdapter(BackendAdapter):
         title_fonts: list[str],
         body_fonts: list[str],
     ) -> None:
-        if getattr(fig, "_satyart_style", None) == tokens.name:
-            return
         fig.patch.set_facecolor(tokens.figure_bg)
         fig.patch.set_edgecolor("none")
 
@@ -656,6 +649,7 @@ class MatplotlibAdapter(BackendAdapter):
         import matplotlib.collections as mcoll
         import matplotlib.container as mcont
         import matplotlib.patches as mpatches
+        import numpy as np
 
         bar_containers = [c for c in ax.containers if isinstance(c, mcont.BarContainer)]
         errorbar_containers = [c for c in ax.containers if isinstance(c, mcont.ErrorbarContainer)]
@@ -715,7 +709,7 @@ class MatplotlibAdapter(BackendAdapter):
         has_areas = False
         if poly_colls:
             is_broken_barh = all(
-                paths and all(len(p.vertices) == 5 for p in paths)
+                paths and all(len(np.asarray(p.vertices)) == 5 for p in paths)
                 for pc in poly_colls
                 for paths in [pc.get_paths()]
             )
@@ -727,7 +721,7 @@ class MatplotlibAdapter(BackendAdapter):
                     for pc in poly_colls:
                         paths = pc.get_paths()
                         if paths:
-                            v = paths[0].vertices
+                            v = np.asarray(paths[0].vertices)
                             extents.append((float(v[:, 0].min()), float(v[:, 0].max())))
                     if len(extents) >= 2:
                         sorted_ext = sorted(extents, key=lambda e: e[0])
@@ -746,8 +740,8 @@ class MatplotlibAdapter(BackendAdapter):
 
         has_boxes = bool(path_patches) or (
             len(ax.lines) >= 6
-            and any(len(l.get_xdata()) == 5 for l in ax.lines)
-            and any(len(l.get_xdata()) == 2 for l in ax.lines)
+            and any(len(line.get_xdata()) == 5 for line in ax.lines)
+            and any(len(line.get_xdata()) == 2 for line in ax.lines)
         )
 
         return {
@@ -895,13 +889,10 @@ class MatplotlibAdapter(BackendAdapter):
         pane_rgba = hex_to_rgba(tokens.surface, 1.0)
         edge_rgba = hex_to_rgba(tokens.gridline, 1.0)
         for axis in (ax.xaxis, ax.yaxis, ax.zaxis):
-            try:
-                axis.pane.set_facecolor(pane_rgba)
-                axis.pane.set_edgecolor(edge_rgba)
-                axis._axinfo["grid"]["color"] = edge_rgba
-                axis._axinfo["grid"]["linewidth"] = 0.8
-            except Exception:
-                pass
+            axis.pane.set_facecolor(pane_rgba)
+            axis.pane.set_edgecolor(edge_rgba)
+            axis._axinfo["grid"]["color"] = edge_rgba
+            axis._axinfo["grid"]["linewidth"] = 0.8
         ax.tick_params(colors=tokens.text_secondary, labelsize=tokens.tick_size_pt)
 
     def _style_polar_axes(self, ax: Any, tokens: SatyArtTokens) -> None:
@@ -998,7 +989,7 @@ class MatplotlibAdapter(BackendAdapter):
                         edgecolor="none",
                         zorder=0.8,
                     )
-                    ax.add_patch(track)
+                    ax.add_artist(track)
                     track.set_clip_path(
                         _build_rounded_clip(
                             track,
@@ -1043,14 +1034,6 @@ class MatplotlibAdapter(BackendAdapter):
                     )
                     setattr(txt, "_satyart_added", True)
 
-                xlim = ax.get_xlim()
-                min_tip = min(r.get_x() + r.get_width() for r in rects)
-                max_tip = max(r.get_x() + r.get_width() for r in rects)
-                new_lo = min(xlim[0], min_tip - max_w * 0.14) if min_tip < 0 else xlim[0]
-                new_hi = max(xlim[1], max_tip + max_w * 0.14) if max_tip > xlim[1] * 0.88 else xlim[1]
-                if new_lo != xlim[0] or new_hi != xlim[1]:
-                    ax.set_xlim(new_lo, new_hi)
-
         # Subtle peak bar callout on vertical bars in Premium style (uncluttered single series)
         if (
             tokens.show_vertical_peak_label
@@ -1066,9 +1049,6 @@ class MatplotlibAdapter(BackendAdapter):
                 peak_rect = max(rects, key=lambda r: r.get_height())
                 val = peak_rect.get_height()
                 if val > 0:
-                    y_lo, y_hi = ax.get_ylim()
-                    if val > y_hi * 0.90:
-                        ax.set_ylim(y_lo, val * 1.13)
                     y_span = max(abs(ax.get_ylim()[1] - ax.get_ylim()[0]), 1.0)
                     label = (
                         f"{int(round(val))}"
@@ -1112,6 +1092,8 @@ class MatplotlibAdapter(BackendAdapter):
             if getattr(line, "_satyart_added", False):
                 continue
             cur_color = line.get_color()
+            marker_face = line.get_markerfacecolor()
+            marker_edge = line.get_markeredgecolor()
             if _is_default_or_unassigned(cur_color):
                 target_color = _remap_color(
                     cur_color, offset=series_offset, fallback_idx=styled_count, style=tokens.name
@@ -1134,11 +1116,16 @@ class MatplotlibAdapter(BackendAdapter):
             has_marker = marker not in ("None", "none", "", None)
             drawstyle = line.get_drawstyle() or "default"
             if has_marker:
-                line.set_markerfacecolor(target_color)
-                line.set_markeredgecolor(tokens.surface)
+                if _color_to_hex(marker_face) == _color_to_hex(cur_color):
+                    line.set_markerfacecolor(target_color)
+                if (_color_to_hex(marker_edge) == _color_to_hex(cur_color)
+                        or _color_to_hex(marker_edge) == getattr(line, "_satyart_marker_edge", None)):
+                    line.set_markeredgecolor(tokens.surface)
+                    line._satyart_marker_edge = tokens.surface
                 line.set_markeredgewidth(tokens.line_marker_edge_pt)
-                if line.get_markersize() <= 6.5:
+                if line.get_markersize() == getattr(line, "_satyart_marker_size", 6):
                     line.set_markersize(tokens.line_marker_size_pt)
+                    line._satyart_marker_size = tokens.line_marker_size_pt
             elif (
                 line not in eb_data_lines
                 and drawstyle == "default"
@@ -1148,8 +1135,10 @@ class MatplotlibAdapter(BackendAdapter):
             ):
                 line.set_marker("o")
                 line.set_markersize(tokens.line_marker_size_pt)
+                line._satyart_marker_size = tokens.line_marker_size_pt
                 line.set_markerfacecolor(target_color)
                 line.set_markeredgecolor(tokens.surface)
+                line._satyart_marker_edge = tokens.surface
                 line.set_markeredgewidth(tokens.line_marker_edge_pt)
 
             lbl = line.get_label()
@@ -1167,40 +1156,36 @@ class MatplotlibAdapter(BackendAdapter):
             and not info["errorbar_containers"]
             and not info["stem_containers"]
         ):
-            try:
-                endpoints = []
-                for ln in labeled_series:
-                    xd = ln.get_xdata()
-                    yd = ln.get_ydata()
-                    last_y = float(yd[-1])
-                    if math.isfinite(last_y):
-                        endpoints.append((xd[-1], last_y, str(ln.get_label()), ln.get_color()))
-                if len(endpoints) == len(labeled_series):
-                    ys_sorted = sorted(e[1] for e in endpoints)
-                    y_span = max(abs(ax.get_ylim()[1] - ax.get_ylim()[0]), 1e-6)
-                    min_gap = min(b - a for a, b in zip(ys_sorted, ys_sorted[1:]))
-                    if min_gap >= 0.08 * y_span:
-                        import matplotlib.dates as mdates
-
-                        x_lo, x_hi = ax.get_xlim()
-                        x_span = max(abs(x_hi - x_lo), 1.0)
-                        for x_last, y_last, lbl_text, col in endpoints:
-                            x_num = float(mdates.date2num(x_last)) if hasattr(x_last, "year") else float(x_last)
-                            txt = ax.text(
-                                x_num + x_span * 0.03,
-                                y_last,
-                                lbl_text,
-                                va="center",
-                                ha="left",
-                                fontsize=tokens.tick_size_pt,
-                                fontweight="bold",
-                                color=col,
-                                fontfamily=body_fonts,
-                            )
-                            setattr(txt, "_satyart_added", True)
-                        ax.set_xlim(x_lo, max(x_hi, x_hi + x_span * 0.14))
-            except Exception:
-                pass
+            endpoints = []
+            for ln in labeled_series:
+                xd = ln.get_xdata(orig=False)
+                yd = ln.get_ydata(orig=False)
+                if not len(xd) or not len(yd):
+                    continue
+                last_y = float(yd[-1])
+                if math.isfinite(last_y):
+                    endpoints.append((xd[-1], last_y, str(ln.get_label()), ln.get_color()))
+            if len(endpoints) == len(labeled_series):
+                ys_sorted = sorted(e[1] for e in endpoints)
+                y_span = max(abs(ax.get_ylim()[1] - ax.get_ylim()[0]), 1e-6)
+                min_gap = min(b - a for a, b in zip(ys_sorted, ys_sorted[1:]))
+                if min_gap >= 0.08 * y_span:
+                    x_lo, x_hi = ax.get_xlim()
+                    x_span = max(abs(x_hi - x_lo), 1.0)
+                    for x_last, y_last, lbl_text, col in endpoints:
+                        x_num = float(x_last)
+                        txt = ax.text(
+                            x_num + x_span * 0.03,
+                            y_last,
+                            lbl_text,
+                            va="center",
+                            ha="left",
+                            fontsize=tokens.tick_size_pt,
+                            fontweight="bold",
+                            color=col,
+                            fontfamily=body_fonts,
+                        )
+                        setattr(txt, "_satyart_added", True)
 
         return styled_count
 
@@ -1330,6 +1315,7 @@ class MatplotlibAdapter(BackendAdapter):
         series_offset: int,
     ) -> None:
         import matplotlib.collections as mcoll
+        import numpy as np
 
         poly_colls = [
             c
@@ -1343,7 +1329,7 @@ class MatplotlibAdapter(BackendAdapter):
         is_stacked = self._is_stacked_area_polys(poly_colls)
         non_rect_count = sum(
             0
-            if (pc.get_paths() and all(len(p.vertices) == 5 for p in pc.get_paths()))
+            if (pc.get_paths() and all(len(np.asarray(p.vertices)) == 5 for p in pc.get_paths()))
             else 1
             for pc in poly_colls
         )
@@ -1351,14 +1337,16 @@ class MatplotlibAdapter(BackendAdapter):
 
         for idx, pc in enumerate(poly_colls):
             fcs = pc.get_facecolor()
-            was_auto = getattr(pc, "_satyart_auto_fill", False)
+            current_hex = _color_to_hex(fcs[0]) if len(fcs) else None
+            was_auto = current_hex is not None and current_hex == getattr(pc, "_satyart_applied_fill", None)
             default_fc = len(fcs) == 0 or all(_is_default_or_unassigned(fc) for fc in fcs)
             is_rect_block = (
-                all(len(p.vertices) == 5 for p in pc.get_paths())
+                all(len(np.asarray(p.vertices)) == 5 for p in pc.get_paths())
                 if pc.get_paths()
                 else False
             )
 
+            base_hex: str | None
             if was_auto or default_fc:
                 if was_auto:
                     logical_idx = getattr(pc, "_satyart_series_idx", idx)
@@ -1376,14 +1364,11 @@ class MatplotlibAdapter(BackendAdapter):
                 else:
                     base_hex = series_color(series_offset + idx, style=tokens.name)
                     setattr(pc, "_satyart_series_idx", idx)
-                setattr(pc, "_satyart_auto_fill", True)
             else:
-                base_hex = getattr(pc, "_satyart_base_color", None) or (
-                    _color_to_hex(fcs[0]) if fcs is not None and len(fcs) else None
-                )
+                setattr(pc, "_satyart_series_color", current_hex)
+                continue
 
             if base_hex is not None:
-                setattr(pc, "_satyart_base_color", base_hex)
                 setattr(pc, "_satyart_series_color", base_hex)
 
             is_kde_fill = (
@@ -1420,9 +1405,10 @@ class MatplotlibAdapter(BackendAdapter):
                 pc.set_alpha(None)
                 pc.set_facecolor(hex_to_rgba(fill_hex, fill_alpha))
                 pc.set_edgecolor("none")
-                pc.set_zorder(max(float(pc.get_zorder()), 1.4) + idx * 0.05)
+                pc.set_zorder(max(float(pc.get_zorder()), 1.4 + idx * 0.05))
             elif lines:
                 pc.set_alpha(tokens.area_fill_alpha)
+            setattr(pc, "_satyart_applied_fill", _color_to_hex(pc.get_facecolor()[0]))
 
     def _style_pies_and_donuts(
         self,
@@ -1475,24 +1461,24 @@ class MatplotlibAdapter(BackendAdapter):
         for pc in path_colls:
             if pc.get_array() is not None:
                 pc.set_edgecolor(tokens.surface)
-                pc.set_linewidths(0.8)
+                pc.set_linewidth(0.8)
                 styled += 1
                 continue
 
             fcs = pc.get_facecolor()
-            all_default = len(fcs) == 0 or all(_is_default_or_unassigned(fc) for fc in fcs)
-            if all_default:
+            if len(fcs) == 0 or (len(fcs) == 1 and _is_default_or_unassigned(fcs[0])):
                 cur_fc = fcs[0] if len(fcs) else None
                 color = _remap_color(
                     cur_fc, offset=series_offset, fallback_idx=styled, style=tokens.name
                 )
                 pc.set_facecolor(hex_to_rgba(color, 0.92))
             pc.set_edgecolor(tokens.surface)
-            pc.set_linewidths(tokens.scatter_marker_edge_pt)
+            pc.set_linewidth(tokens.scatter_marker_edge_pt)
 
             sizes = pc.get_sizes()
-            if len(sizes) == 1 and sizes[0] <= 46:
+            if len(sizes) == 1 and sizes[0] == getattr(pc, "_satyart_marker_size", 36):
                 pc.set_sizes([tokens.scatter_marker_area_pt2])
+                setattr(pc, "_satyart_marker_size", tokens.scatter_marker_area_pt2)
 
             styled += 1
         return styled
@@ -1510,25 +1496,6 @@ class MatplotlibAdapter(BackendAdapter):
             return False
         return bool(np.issubdtype(np_arr.dtype, np.number))
 
-    def _has_existing_colorbar(
-        self,
-        ax: Any,
-        colorbar_axes: set[Any] | None = None,
-    ) -> bool:
-        """Return True if ``ax`` or any of its mappables already owns a colorbar."""
-        if getattr(ax, "_satyart_added_colorbar", None) is not None:
-            return True
-        for item in list(ax.collections) + list(ax.images):
-            if getattr(item, "colorbar", None) is not None:
-                return True
-        if colorbar_axes:
-            for cb_ax in colorbar_axes:
-                for mappable in list(ax.collections) + list(ax.images):
-                    cb = getattr(mappable, "colorbar", None)
-                    if cb is not None and getattr(cb, "ax", None) is cb_ax:
-                        return True
-        return False
-
     def _style_heatmaps(
         self,
         ax: Any,
@@ -1539,6 +1506,7 @@ class MatplotlibAdapter(BackendAdapter):
         import matplotlib as mpl
         import matplotlib.collections as mcoll
         import matplotlib.colors as mcolors
+        import numpy as np
 
         satyart_seq = mcolors.LinearSegmentedColormap.from_list(
             f"satyart_{tokens.name}", list(tokens.heatmap_stops)
@@ -1565,8 +1533,7 @@ class MatplotlibAdapter(BackendAdapter):
             cmap = m.get_cmap()
             cmap_name = getattr(cmap, "name", "")
             is_div = cmap_name in _DIVERGING_CMAPS
-            centered_zero = False
-            if not is_div and cmap_name == "unnamed":
+            if not is_div and cmap_name in ("unnamed", "from_list"):
                 # Seaborn center=0 wraps diverging colormaps into an 'unnamed' ListedColormap
                 vmin, vmax = m.get_clim()
                 if vmin is not None and vmax is not None and vmin < 0 < vmax:
@@ -1584,12 +1551,17 @@ class MatplotlibAdapter(BackendAdapter):
                     )
                     if mid_neutral and bipolar:
                         is_div = True
-                        centered_zero = True
             if is_div:
-                if centered_zero:
-                    vmin, vmax = m.get_clim()
-                    m.set_norm(mcolors.TwoSlopeNorm(vmin=vmin, vcenter=0.0, vmax=vmax))
-                m.set_cmap(satyart_div)
+                vmin, vmax = m.get_clim()
+                if vmin is not None and vmax is not None and vmin < 0 < vmax:
+                    zero = float(m.norm(0))
+                    if 0 < zero < 1:
+                        stops = list(zip((0.0, zero, 1.0), tokens.diverging_stops))
+                        m.set_cmap(mcolors.LinearSegmentedColormap.from_list(satyart_div.name, stops))
+                    else:
+                        m.set_cmap(satyart_div)
+                else:
+                    m.set_cmap(satyart_div)
             elif cmap_name in _DEFAULT_CMAPS or cmap_name == active_default_cmap:
                 arr = m.get_array()
                 vmin, vmax = m.get_clim()
@@ -1605,14 +1577,11 @@ class MatplotlibAdapter(BackendAdapter):
                     m.set_cmap(satyart_seq)
 
             if isinstance(m, mcoll.QuadMesh):
-                try:
-                    shape = m.get_coordinates().shape
-                    rows, cols = shape[0] - 1, shape[1] - 1
-                    if 1 <= rows <= 25 and 1 <= cols <= 25:
-                        m.set_edgecolor(tokens.surface)
-                        m.set_linewidth(2.0)
-                except Exception:
-                    pass
+                shape = np.shape(m.get_coordinates())
+                rows, cols = shape[0] - 1, shape[1] - 1
+                if 1 <= rows <= 25 and 1 <= cols <= 25:
+                    m.set_edgecolor(tokens.surface)
+                    m.set_linewidth(2.0)
 
             if ax.texts and m.get_array() is not None:
                 norm = m.norm
@@ -1630,15 +1599,12 @@ class MatplotlibAdapter(BackendAdapter):
                                 r, g, b, _ = active_cmap(norm(val))
                                 lum = 0.299 * r + 0.587 * g + 0.114 * b
                                 txt.set_color("#FFFFFF" if lum < 0.62 else tokens.text_primary)
-                    except Exception:
-                        pass
+                    except (ValueError, TypeError, OverflowError):
+                        continue
 
             existing_cb = getattr(m, "colorbar", None)
             if existing_cb is not None:
-                try:
-                    existing_cb.update_normal(m)
-                except Exception:
-                    pass
+                existing_cb.update_normal(m)
                 cb_ax = getattr(existing_cb, "ax", None)
                 if cb_ax is not None:
                     self._style_colorbar_axis(cb_ax, tokens, body_fonts, colorbar=existing_cb)
@@ -1657,27 +1623,24 @@ class MatplotlibAdapter(BackendAdapter):
         if (
             primary_scalar_mappable is not None
             and ax.figure is not None
-            and not self._has_existing_colorbar(ax, colorbar_axes)
+            and not any(getattr(item, "colorbar", None) is not None for item in mappables)
         ):
-            try:
-                cb = ax.figure.colorbar(
-                    primary_scalar_mappable,
-                    ax=ax,
-                    fraction=0.044,
-                    pad=0.03,
-                    aspect=22,
-                )
-                setattr(cb, "_satyart_added", True)
-                setattr(ax, "_satyart_added_colorbar", cb)
-                if getattr(cb, "ax", None) is not None:
-                    setattr(cb.ax, "_satyart_added", True)
-                    setattr(cb.ax, "_satyart_style", tokens.name)
-                    setattr(cb.ax, "_satyart_beautified", True)
-                    if colorbar_axes is not None:
-                        colorbar_axes.add(cb.ax)
-                    self._style_colorbar_axis(cb.ax, tokens, body_fonts, colorbar=cb)
-            except Exception:
-                pass
+            cb = ax.figure.colorbar(
+                primary_scalar_mappable,
+                ax=ax,
+                fraction=0.044,
+                pad=0.03,
+                aspect=22,
+            )
+            setattr(cb, "_satyart_added", True)
+            setattr(ax, "_satyart_added_colorbar", cb)
+            if getattr(cb, "ax", None) is not None:
+                setattr(cb.ax, "_satyart_added", True)
+                setattr(cb.ax, "_satyart_style", tokens.name)
+                setattr(cb.ax, "_satyart_beautified", True)
+                if colorbar_axes is not None:
+                    colorbar_axes.add(cb.ax)
+                self._style_colorbar_axis(cb.ax, tokens, body_fonts, colorbar=cb)
 
         return len(mappables)
 
@@ -1959,17 +1922,14 @@ class MatplotlibAdapter(BackendAdapter):
         is_compact = False
         fig = getattr(ax, "figure", None) if ax is not None else getattr(legend, "figure", None)
         if fig is not None:
-            try:
-                fig_w, fig_h = fig.get_size_inches()
-                if ax is not None:
-                    pos = ax.get_position()
-                    ax_w = float(pos.width) * float(fig_w)
-                    ax_h = float(pos.height) * float(fig_h)
-                else:
-                    ax_w, ax_h = float(fig_w), float(fig_h)
-                is_compact = fig_w < 5.6 or fig_h < 3.9 or ax_w < 3.8 or ax_h < 2.9
-            except Exception:
-                is_compact = False
+            fig_w, fig_h = fig.get_size_inches()
+            if ax is not None:
+                pos = ax.get_position()
+                ax_w = float(pos.width) * float(fig_w)
+                ax_h = float(pos.height) * float(fig_h)
+            else:
+                ax_w, ax_h = float(fig_w), float(fig_h)
+            is_compact = fig_w < 5.6 or fig_h < 3.9 or ax_w < 3.8 or ax_h < 2.9
 
         legend_font_pt = (
             max(tokens.legend_size_pt - 0.4, 7.9)
@@ -2109,13 +2069,6 @@ class MatplotlibAdapter(BackendAdapter):
             and len(non_cb_axes) <= 4
             and not any(getattr(ax, "name", "") == "3d" for ax in non_cb_axes)
         ):
-            import warnings
-
-            try:
-                with warnings.catch_warnings():
-                    warnings.simplefilter("ignore", UserWarning)
-                    fig_w, fig_h = fig.get_size_inches()
-                    pad = 1.5 if (fig_w < 5.6 or fig_h < 3.9) else 1.4
-                    fig.tight_layout(pad=pad)
-            except Exception:
-                pass
+            fig_w, fig_h = fig.get_size_inches()
+            pad = 1.5 if (fig_w < 5.6 or fig_h < 3.9) else 1.4
+            fig.tight_layout(pad=pad)

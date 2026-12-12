@@ -112,9 +112,12 @@ def rgba_to_hex(rgba: Sequence[float]) -> str:
     return f"#{r:02X}{g:02X}{b:02X}"
 
 
+_YELLOWBRICK_PALETTE = ("#0272A2", "#9FC377", "#CA0B03", "#A50258", "#D7C703", "#88CADA")
+
 # Known default cycles across Matplotlib, Seaborn, Plotly, Bokeh, and Vega/Altair.
 DEFAULT_LIBRARY_HEX_COLORS: frozenset[str] = frozenset(
     {
+        *_YELLOWBRICK_PALETTE,
         # Matplotlib tab10 / v2 cycle
         "#1F77B4",
         "#FF7F0E",
@@ -126,14 +129,6 @@ DEFAULT_LIBRARY_HEX_COLORS: frozenset[str] = frozenset(
         "#7F7F7F",
         "#BCBD22",
         "#17BECF",
-        # Classic single-letter Matplotlib defaults ('b', 'g', 'r', 'c', 'm', 'y', 'k')
-        "#0000FF",
-        "#008000",
-        "#FF0000",
-        "#00BFBF",
-        "#BF00BF",
-        "#BFBF00",
-        "#000000",
         # Seaborn deep palette
         "#4C72B0",
         "#DD8452",
@@ -180,6 +175,7 @@ _ORDERED_CYCLES: tuple[tuple[str, ...], ...] = (
     # Built-in SatyArt palettes first for exact bijective switching normal <-> premium
     NORMAL_TOKENS.series_palette,
     PREMIUM_TOKENS.series_palette,
+    _YELLOWBRICK_PALETTE,
     # Matplotlib tab10
     (
         "#1F77B4",
@@ -206,8 +202,6 @@ _ORDERED_CYCLES: tuple[tuple[str, ...], ...] = (
         "#CCB974",
         "#64B5CD",
     ),
-    # Classic Matplotlib single-letter colors
-    ("#0000FF", "#FF0000", "#008000", "#00BFBF", "#BF00BF", "#BFBF00", "#000000"),
     # Plotly default colorway
     (
         "#636EFA",

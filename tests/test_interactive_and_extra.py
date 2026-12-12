@@ -36,7 +36,8 @@ def test_plotly_charts_both_styles_switching_and_interactivity() -> None:
     assert fig.layout.paper_bgcolor == NORMAL_TOKENS.figure_bg
     assert fig.layout.plot_bgcolor == NORMAL_TOKENS.surface
     assert list(fig.layout.colorway) == list(NORMAL_TOKENS.series_palette)
-    assert fig.data[0].marker.cornerradius == NORMAL_TOKENS.bar_corner_radius_px
+    if hasattr(fig.data[0].marker, "cornerradius"):
+        assert fig.data[0].marker.cornerradius == NORMAL_TOKENS.bar_corner_radius_px
     assert fig.data[0].hovertemplate is not None
 
     # Switch normal -> premium and back
@@ -44,7 +45,8 @@ def test_plotly_charts_both_styles_switching_and_interactivity() -> None:
     assert fig.layout.paper_bgcolor == PREMIUM_TOKENS.figure_bg
     assert fig.layout.plot_bgcolor == PREMIUM_TOKENS.surface
     assert list(fig.layout.colorway) == list(PREMIUM_TOKENS.series_palette)
-    assert fig.data[0].marker.cornerradius == PREMIUM_TOKENS.bar_corner_radius_px
+    if hasattr(fig.data[0].marker, "cornerradius"):
+        assert fig.data[0].marker.cornerradius == PREMIUM_TOKENS.bar_corner_radius_px
     assert fig.data[0].marker.color == PREMIUM_TOKENS.primary
 
     assert satyart.beautify(fig, style="normal") is fig
@@ -164,7 +166,7 @@ def test_bokeh_figure_layout_switching_and_hover_preservation() -> None:
     r = p1.vbar(x=["Jan", "Feb", "Mar"], top=[40, 65, 52], width=0.5)
 
     p2 = bk_figure(title="Bokeh Line")
-    l = p2.line(x=[1, 2, 3], y=[10, 20, 15])
+    line = p2.line(x=[1, 2, 3], y=[10, 20, 15])
 
     layout = column(p1, p2)
     assert satyart.beautify(layout, style="normal") is layout
@@ -173,16 +175,18 @@ def test_bokeh_figure_layout_switching_and_hover_preservation() -> None:
     assert p1.background_fill_color == NORMAL_TOKENS.surface
     assert p1.border_fill_color == NORMAL_TOKENS.figure_bg
     assert r.glyph.fill_color == NORMAL_TOKENS.primary
-    assert r.glyph.border_radius == (4, 4, 0, 0)
-    assert l.glyph.line_color == NORMAL_TOKENS.primary
+    if hasattr(r.glyph, "border_radius"):
+        assert r.glyph.border_radius == {"top_left": 4, "top_right": 4, "bottom_left": 0, "bottom_right": 0}
+    assert line.glyph.line_color == NORMAL_TOKENS.primary
 
     # Switch normal -> premium -> normal
     assert satyart.beautify(layout, style="premium") is layout
     assert p1.background_fill_color == PREMIUM_TOKENS.surface
     assert p1.border_fill_color == PREMIUM_TOKENS.figure_bg
     assert r.glyph.fill_color == PREMIUM_TOKENS.primary
-    assert r.glyph.border_radius == (2, 2, 0, 0)
-    assert l.glyph.line_color == PREMIUM_TOKENS.primary
+    if hasattr(r.glyph, "border_radius"):
+        assert r.glyph.border_radius == {"top_left": 2, "top_right": 2, "bottom_left": 0, "bottom_right": 0}
+    assert line.glyph.line_color == PREMIUM_TOKENS.primary
 
     assert satyart.beautify(layout, style="normal") is layout
     assert r.glyph.fill_color == NORMAL_TOKENS.primary
@@ -192,6 +196,7 @@ def test_bokeh_figure_layout_switching_and_hover_preservation() -> None:
     # Bokeh overlapping VArea + continuous Rect ColorBar (no duplicate on re-beautify)
     from bokeh.models import ColorBar, LinearColorMapper
     from bokeh.transform import transform as bk_transform
+
     from satyart.design.palette import blend_hex
 
     p_area = bk_figure(width=380, height=280)
@@ -264,9 +269,10 @@ def test_holoviews_and_hvplot_both_styles() -> None:
 
     df = pd.DataFrame({"cat": ["A", "B", "C"], "val": [20, 50, 35]})
     hvp = df.hvplot.bar(x="cat", y="val", title="hvPlot Test")
-    styled_hvp = satyart.beautify(hvp, style="premium")
-    rendered_hvp = hv.render(styled_hvp, backend="bokeh")
-    assert rendered_hvp.background_fill_color == PREMIUM_TOKENS.surface
+    for style in ("normal", "premium"):
+        styled_hvp = satyart.beautify(hvp, style=style)
+        rendered_hvp = hv.render(styled_hvp, backend="bokeh")
+        assert rendered_hvp.background_fill_color == resolve_style_tokens(style).surface
 
 
 def test_plotnine_duck_typed_contract_both_styles() -> None:

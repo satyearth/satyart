@@ -7,9 +7,7 @@ from typing import Any
 from satyart.adapters.base import BackendAdapter
 from satyart.design.tokens import STYLE_TOKENS, StyleName, resolve_style_tokens
 from satyart.design.typography import web_font_family
-from satyart.styling import BeautifiedRegistry, has_mro_prefix
-
-_BEAUTIFIED_PYECHARTS = BeautifiedRegistry()
+from satyart.styling import has_mro_prefix
 
 _SATYART_HEATMAP_SET = {
     tuple(c.upper() for c in tok.heatmap_stops) for tok in STYLE_TOKENS.values()
@@ -58,15 +56,17 @@ class PyEChartsAdapter(BackendAdapter):
 
     def beautify(self, target: Any, style: StyleName = "normal") -> Any:
         tokens = resolve_style_tokens(style)
-        if _BEAUTIFIED_PYECHARTS.contains(target, style=tokens.name):
-            return target
 
         title_font = web_font_family(style=tokens.name, role="title")
         body_font = web_font_family(style=tokens.name, role="body")
 
         opts = target.options
         opts["backgroundColor"] = tokens.surface
-        opts["color"] = list(tokens.series_palette)
+        palette = opts.get("color")
+        if (palette is None or palette is getattr(target, "colors", None)
+                or palette == getattr(target, "_satyart_palette", None)):
+            opts["color"] = list(tokens.series_palette)
+            target._satyart_palette = opts["color"].copy()
 
         titles = opts.get("title")
         if isinstance(titles, list):
@@ -255,5 +255,4 @@ class PyEChartsAdapter(BackendAdapter):
             if not cur_in or cur_cols in _SATYART_HEATMAP_SET:
                 _set_field(vm, "inRange", {"color": list(tokens.heatmap_stops)})
 
-        _BEAUTIFIED_PYECHARTS.add(target, style=tokens.name)
         return target

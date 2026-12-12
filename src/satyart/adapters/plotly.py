@@ -17,9 +17,7 @@ from satyart.design.typography import web_font_family
 from satyart.exceptions import (
     EmptyChartError,
 )
-from satyart.styling import BeautifiedRegistry, has_mro_prefix
-
-_BEAUTIFIED_FIGURES = BeautifiedRegistry()
+from satyart.styling import has_mro_prefix
 
 _SATYART_HEATMAP_STOPS = {
     tuple(col.upper() for col in tok.heatmap_stops) for tok in STYLE_TOKENS.values()
@@ -96,14 +94,11 @@ class PlotlyAdapter(BackendAdapter):
 
     def beautify(self, target: Any, style: StyleName = "normal") -> Any:
         tokens = resolve_style_tokens(style)
-        if _BEAUTIFIED_FIGURES.contains(target, style=tokens.name):
-            return target
 
         traces = list(getattr(target, "data", ()))
         if not traces:
             raise EmptyChartError("Cannot beautify an empty Plotly figure with no traces.")
 
-        prev_style = _BEAUTIFIED_FIGURES.get_style(target)
         title_font = web_font_family(style=tokens.name, role="title")
         body_font = web_font_family(style=tokens.name, role="body")
 
@@ -131,10 +126,15 @@ class PlotlyAdapter(BackendAdapter):
         )
         legend_size = max(tokens.legend_size_px - 1, 10) if is_compact else tokens.legend_size_px
 
+        existing_palette = getattr(target.layout, "colorway", None)
+        use_style_palette = not existing_palette or tuple(existing_palette) in (
+            t.series_palette for t in STYLE_TOKENS.values()
+        )
+        palette = tuple(existing_palette) if existing_palette and not use_style_palette else tokens.series_palette
         target.update_layout(
             paper_bgcolor=tokens.figure_bg,
             plot_bgcolor=tokens.surface,
-            colorway=list(tokens.series_palette),
+            colorway=list(palette),
             font=dict(
                 family=body_font,
                 size=tokens.tick_size_px,
@@ -284,7 +284,7 @@ class PlotlyAdapter(BackendAdapter):
         tozeroy_seen = 0
         for idx, trace in enumerate(traces):
             ttype = getattr(trace, "type", "")
-            default_col = series_color(idx, style=tokens.name)
+            default_col = palette[idx % len(palette)]
 
             if ttype == "bar":
                 marker = getattr(trace, "marker", None)
@@ -292,12 +292,11 @@ class PlotlyAdapter(BackendAdapter):
                 updates: dict[str, Any] = {
                     "marker_line_width": 0,
                 }
-                if _is_default_plotly_color(cur_col):
+                if use_style_palette and _is_default_plotly_color(cur_col):
                     updates["marker_color"] = _remap_plotly_color(cur_col, idx, tokens.name)
-                if not is_stacked:
-                    updates["marker_cornerradius"] = tokens.bar_corner_radius_px
-                else:
-                    updates["marker_cornerradius"] = 0
+                if hasattr(marker, "cornerradius"):
+                    updates["marker_cornerradius"] = 0 if is_stacked else tokens.bar_corner_radius_px
+                if is_stacked:
                     updates["marker_line_color"] = tokens.surface
                     updates["marker_line_width"] = 1.2
                 trace.update(**updates)
@@ -309,14 +308,10 @@ class PlotlyAdapter(BackendAdapter):
                 cur_line_col = getattr(line_obj, "color", None) if line_obj else None
                 cur_mark_col = getattr(marker_obj, "color", None) if marker_obj else None
 
+                color = cur_line_col if cur_line_col is not None else cur_mark_col
                 chosen = (
-                    cur_line_col
-                    if (cur_line_col and not _is_default_plotly_color(cur_line_col))
-                    else (
-                        cur_mark_col
-                        if (cur_mark_col and not _is_default_plotly_color(cur_mark_col))
-                        else _remap_plotly_color(cur_line_col or cur_mark_col, idx, tokens.name)
-                    )
+                    color if isinstance(color, str) and not _is_default_plotly_color(color)
+                    else (_remap_plotly_color(color, idx, tokens.name) if use_style_palette else default_col)
                 )
 
                 updates = {}
@@ -337,7 +332,7 @@ class PlotlyAdapter(BackendAdapter):
                 cur_fill = getattr(trace, "fillcolor", None)
                 is_stacked_trace = bool(getattr(trace, "stackgroup", None))
                 if fill_mode in ("tozeroy", "tonexty", "toself") and (
-                    cur_fill is None or prev_style is not None
+                    cur_fill is None or cur_fill == getattr(trace, "_satyart_fill", None)
                 ):
                     base_hex = chosen if isinstance(chosen, str) and chosen.startswith("#") else default_col
                     if fill_mode == "tozeroy" and not is_stacked_trace:
@@ -356,6 +351,8 @@ class PlotlyAdapter(BackendAdapter):
                             0.72 if is_stacked_trace else tokens.area_fill_alpha,
                         )
 
+                if "fillcolor" in updates:
+                    trace._satyart_fill = updates["fillcolor"]
                 if updates:
                     trace.update(**updates)
 
@@ -366,7 +363,7 @@ class PlotlyAdapter(BackendAdapter):
                     "marker_line_color": tokens.surface,
                     "marker_line_width": 2.4,
                 }
-                if not cur_colors or all(_is_default_plotly_color(c) for c in cur_colors):
+                if use_style_palette and (cur_colors is None or all(_is_default_plotly_color(c) for c in cur_colors)):
                     updates["marker_colors"] = list(tokens.series_palette)
                 trace.update(**updates)
 
@@ -412,8 +409,9 @@ class PlotlyAdapter(BackendAdapter):
                     "line_color": chosen,
                 }
                 cur_fc = getattr(trace, "fillcolor", None)
-                if (cur_fc is None or prev_style is not None) and isinstance(chosen, str) and chosen.startswith("#"):
+                if (cur_fc is None or cur_fc == getattr(trace, "_satyart_fill", None)) and isinstance(chosen, str) and chosen.startswith("#"):
                     updates["fillcolor"] = hex_to_css_rgba(chosen, 0.22)
+                    trace._satyart_fill = updates["fillcolor"]
                 trace.update(**updates)
 
             elif ttype == "histogram":
@@ -423,7 +421,7 @@ class PlotlyAdapter(BackendAdapter):
                     "marker_line_color": tokens.surface,
                     "marker_line_width": 1.2,
                 }
-                if _is_default_plotly_color(cur_col):
+                if use_style_palette and _is_default_plotly_color(cur_col):
                     updates["marker_color"] = _remap_plotly_color(cur_col, idx, tokens.name)
                 trace.update(**updates)
 
@@ -434,17 +432,16 @@ class PlotlyAdapter(BackendAdapter):
                 marker = getattr(trace, "marker", None)
                 cur_col = getattr(marker, "color", None) if marker else None
                 updates = {"marker_line_color": tokens.surface, "marker_line_width": 1.5}
-                if _is_default_plotly_color(cur_col):
+                if use_style_palette and _is_default_plotly_color(cur_col):
                     updates["marker_color"] = _remap_plotly_color(cur_col, idx, tokens.name)
                 trace.update(**updates)
 
             elif ttype == "waterfall":
-                trace.update(
-                    increasing_marker_color=tokens.secondary,
-                    decreasing_marker_color=tokens.primary,
-                    totals_marker_color=tokens.tertiary,
-                    connector_line_color=tokens.gridline,
-                )
+                for group, color in ((trace.increasing, tokens.secondary), (trace.decreasing, tokens.primary),
+                                     (trace.totals, tokens.tertiary)):
+                    if _is_default_plotly_color(group.marker.color):
+                        group.marker.color = color
+                trace.update(connector_line_color=tokens.gridline)
 
             elif ttype == "sankey":
                 trace.update(
@@ -461,5 +458,4 @@ class PlotlyAdapter(BackendAdapter):
                     number_font=dict(color=tokens.text_primary, family=title_font),
                 )
 
-        _BEAUTIFIED_FIGURES.add(target, style=tokens.name)
         return target

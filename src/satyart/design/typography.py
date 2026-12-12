@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import weakref
 from pathlib import Path
 from typing import Literal
 
@@ -10,16 +11,15 @@ from satyart.design.tokens import resolve_style_tokens
 FontRole = Literal["title", "body"]
 
 _FONTS_DIR = Path(__file__).resolve().parent.parent / "fonts"
-_REGISTERED_MANAGER_ID: int | None = None
+_REGISTERED_MANAGER: weakref.ReferenceType | None = None
 
 
 def _ensure_bundled_fonts_registered() -> None:
     """Lazily register bundled OFL TTF fonts with Matplotlib's fontManager."""
-    global _REGISTERED_MANAGER_ID
+    global _REGISTERED_MANAGER
     import matplotlib.font_manager as fm
 
-    fm_id = id(fm.fontManager)
-    if _REGISTERED_MANAGER_ID == fm_id:
+    if _REGISTERED_MANAGER is not None and _REGISTERED_MANAGER() is fm.fontManager:
         return
 
     if _FONTS_DIR.is_dir():
@@ -29,7 +29,7 @@ def _ensure_bundled_fonts_registered() -> None:
             if resolved not in existing_paths:
                 fm.fontManager.addfont(str(resolved))
 
-    _REGISTERED_MANAGER_ID = fm_id
+    _REGISTERED_MANAGER = weakref.ref(fm.fontManager)
 
 
 def matplotlib_font_list(style: str = "normal", role: FontRole = "body") -> list[str]:
@@ -52,19 +52,16 @@ def resolve_installed_matplotlib_font(
     """
     desired = matplotlib_font_list(style=style, role=role)
     fallback_tail = ["DejaVu Serif", "serif"] if role == "title" and style == "premium" else ["DejaVu Sans", "sans-serif"]
-    try:
-        import matplotlib.font_manager as fm
+    import matplotlib.font_manager as fm
 
-        _ensure_bundled_fonts_registered()
-        installed = {f.name for f in fm.fontManager.ttflist}
-        matched = [name for name in desired if name in installed]
-        for tail in fallback_tail:
-            if tail not in matched and (tail in ("serif", "sans-serif") or tail in installed):
-                matched.append(tail)
-        if matched:
-            return matched
-    except Exception:
-        pass
+    _ensure_bundled_fonts_registered()
+    installed = {f.name for f in fm.fontManager.ttflist}
+    matched = [name for name in desired if name in installed]
+    for tail in fallback_tail:
+        if tail not in matched and (tail in ("serif", "sans-serif") or tail in installed):
+            matched.append(tail)
+    if matched:
+        return matched
     return fallback_tail
 
 

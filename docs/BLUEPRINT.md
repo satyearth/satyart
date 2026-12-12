@@ -39,7 +39,7 @@ Adapters preserve chart data and interactive handlers. Declarative adapters copy
 
 ## Idempotency
 
-Style tracking prevents duplicate helper artists. Switching Normal and Premium cleans stale artists and updates existing visual properties.
+Each pass inspects the current chart. Matplotlib groups axes by owning figure and replaces generated annotations, tracks and retired colorbars. Declarative adapters preserve user configuration and hooks while replacing SatyArt-owned options. Weak identity tracking supports unhashable Plotnine objects.
 
 ## Ecosystems
 

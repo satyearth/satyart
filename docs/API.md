@@ -51,7 +51,7 @@ chart = satyart.beautify(chart, style="premium")
 
 ### Behavior
 
-- Repeated calls are idempotent.
+- Call `beautify` again after editing chart elements. Repeated calls refresh the styling and direct labels.
 - Normal and Premium can be switched on the same chart.
 - Chart data, axis scales, labels, chart type, semantic colors, and interactivity remain intact.
 - Core import is dependency-free and performs no global Matplotlib configuration.

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "satyart"
-version = "0.2.0"
+version = "0.2.1"
 description = "One Line. Beautiful Charts. Universal chart beautification for Python visualization libraries."
 readme = "README.md"
 license = "MIT"
@@ -50,12 +50,18 @@ all = [
     "seaborn>=0.12",
     "pandas>=1.5",
     "plotly>=5.10",
-    "altair>=5.0",
+    "altair>=5.4",
     "bokeh>=3.0",
     "pyecharts>=2.0",
     "holoviews>=1.16",
     "hvplot>=0.9",
     "plotnine>=0.12",
+    "polars>=1.6",
+    "geopandas",
+    "networkx",
+    "yellowbrick>=1.5",
+    "missingno",
+    "setuptools; python_version >= '3.12'",
 ]
 dev = [
     "pytest>=7.0",
@@ -72,3 +78,13 @@ satyart = ["fonts/*.ttf", "fonts/OFL-*.txt"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra -q"
+
+
+[tool.ruff]
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "BLE", "S110", "RUF059"]
+
+[tool.mypy]
+ignore_missing_imports = true

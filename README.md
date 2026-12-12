@@ -12,7 +12,7 @@
 pip install satyart
 ```
 
-Use Python 3.9 or later. Install your plotting library separately.
+Use Python 3.9 or later. Install your plotting library separately, or install all 16 ecosystems with `pip install "satyart[all]"`.
 
 ## Beautify
 

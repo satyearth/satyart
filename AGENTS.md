@@ -2,7 +2,7 @@
 
 ## Project Identity
 
-- Package: `satyart` (`0.2.0`) — "One Line. Beautiful Charts."
+- Package: `satyart` (`0.2.1`) — "One Line. Beautiful Charts."
 - Mission: Beautify existing charts across Python visualization ecosystems without changing data or analytical meaning.
 - Public API: only `satyart.beautify(target=None, style="normal")` and `satyart.__version__`.
 - `satyart.export()` was removed in 0.2.0. Users save charts with their plotting library's native functionality.

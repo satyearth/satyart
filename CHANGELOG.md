@@ -2,6 +2,14 @@
 
 All notable changes to **SatyArt** (`satyart`) will be documented in this file.
 
+## [0.2.1]
+
+- Reapply styles after chart edits and validate each figure in mixed axes collections.
+- Preserve axis limits, inversion, autoscaling, heatmap normalization, user palettes, marker sizes, Altair configuration and HoloViews hooks.
+- Propagate backend styling errors and release identity-tracking entries when charts are collected.
+- Support older backend property names and run cross-platform CI for Python 3.9 through 3.14.
+- Include all 16 ecosystems in the optional `all` extra.
+
 ## [0.2.0]
 
 ### Breaking change

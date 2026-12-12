@@ -8,7 +8,7 @@ SatyArt beautifies charts you have already created.
 pip install satyart
 ```
 
-Install the plotting library you use separately. SatyArt itself has no mandatory plotting dependencies.
+Install the plotting library you use separately. SatyArt itself has no mandatory plotting dependencies. To install all 16 supported ecosystems together, use `pip install "satyart[all]"`. Individual backend extras are listed in the compatibility guide.
 
 ```python
 import satyart

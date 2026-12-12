@@ -1,0 +1,58 @@
+name: CI
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+env:
+  MPLBACKEND: Agg
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.9", "3.10", "3.11", "3.12", "3.13", "3.14"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install .
+      - run: python -I -c "import sys, satyart; assert 'matplotlib' not in sys.modules"
+      - run: python -m pip install ".[all]" pytest
+      - run: python -m pip check
+      - run: python -m pytest
+
+  minimum:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Install minimum compatible integration stack
+        run: >-
+          python -m pip install ".[all]" pytest matplotlib==3.6.0 seaborn==0.12.0
+          pandas==1.5.0 plotly==5.10.0 altair==5.4.0 bokeh==3.1.1
+          pyecharts==2.0.0 holoviews==1.16.0 hvplot==0.9.0 plotnine==0.12.0
+          polars==1.6.0 panel==1.0.0 "param<2" "numpy<1.24" "scipy<1.12" "mizani<0.10"
+      - run: python -m pytest
+
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install ".[all,dev]" ruff mypy bandit
+      - run: ruff check .
+      - run: mypy src
+      - run: bandit -qr src
+      - run: python -m build
+      - run: python -m twine check --strict dist/*
+

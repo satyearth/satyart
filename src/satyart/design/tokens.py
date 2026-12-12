@@ -71,16 +71,11 @@ class SatyArtTokens:
     line_width_pt: float
     line_marker_size_pt: float
     line_marker_edge_pt: float
-    scatter_marker_size_px: float
     scatter_marker_area_pt2: float
     scatter_marker_edge_pt: float
     legend_dot_radius_px: float
-    donut_hole_ratio: float
     donut_ring_width_ratio: float
     donut_edge_width_pt: float
-    bar_width_ratio: float
-    grouped_bar_width_ratio: float
-    hbar_height_ratio: float
     stacked_bar_gap_lw: float
 
     # Typography
@@ -94,7 +89,6 @@ class SatyArtTokens:
     title_size_pt: float
     subtitle_size_px: int
     subtitle_size_pt: float
-    donut_center_size_px: int
     donut_center_size_pt: float
     tick_size_px: int
     tick_size_pt: float
@@ -106,9 +100,6 @@ class SatyArtTokens:
     show_horizontal_value_labels: bool
     show_vertical_peak_label: bool
     show_direct_line_labels: bool
-    figure_dpi: int = 150
-    figure_width_in: float = 6.6
-    figure_height_in: float = 4.5
 
 
 NORMAL_TOKENS: Final[SatyArtTokens] = SatyArtTokens(
@@ -154,16 +145,11 @@ NORMAL_TOKENS: Final[SatyArtTokens] = SatyArtTokens(
     line_width_pt=2.3,
     line_marker_size_pt=5.4,
     line_marker_edge_pt=1.5,
-    scatter_marker_size_px=8.0,
     scatter_marker_area_pt2=54.0,
     scatter_marker_edge_pt=1.35,
     legend_dot_radius_px=4.5,
-    donut_hole_ratio=0.69,
     donut_ring_width_ratio=0.31,
     donut_edge_width_pt=2.4,
-    bar_width_ratio=0.46,
-    grouped_bar_width_ratio=0.66,
-    hbar_height_ratio=0.50,
     stacked_bar_gap_lw=1.3,
     # Typography (DM Sans)
     title_font_web="DM Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Helvetica Neue, Arial, sans-serif",
@@ -176,7 +162,6 @@ NORMAL_TOKENS: Final[SatyArtTokens] = SatyArtTokens(
     title_size_pt=13.5,
     subtitle_size_px=12,
     subtitle_size_pt=9.0,
-    donut_center_size_px=22,
     donut_center_size_pt=15.5,
     tick_size_px=11,
     tick_size_pt=8.6,
@@ -233,16 +218,11 @@ PREMIUM_TOKENS: Final[SatyArtTokens] = SatyArtTokens(
     line_width_pt=2.1,
     line_marker_size_pt=5.0,
     line_marker_edge_pt=1.4,
-    scatter_marker_size_px=7.5,
     scatter_marker_area_pt2=46.0,
     scatter_marker_edge_pt=1.25,
     legend_dot_radius_px=4.0,
-    donut_hole_ratio=0.73,
     donut_ring_width_ratio=0.27,
     donut_edge_width_pt=2.4,
-    bar_width_ratio=0.46,
-    grouped_bar_width_ratio=0.66,
-    hbar_height_ratio=0.48,
     stacked_bar_gap_lw=1.3,
     # Typography (Serif title + clean Sans body)
     title_font_web="Lora, Georgia Pro, Georgia, Times New Roman, serif",
@@ -255,7 +235,6 @@ PREMIUM_TOKENS: Final[SatyArtTokens] = SatyArtTokens(
     title_size_pt=13.5,
     subtitle_size_px=12,
     subtitle_size_pt=8.8,
-    donut_center_size_px=22,
     donut_center_size_pt=15.5,
     tick_size_px=11,
     tick_size_pt=8.5,

@@ -37,13 +37,18 @@ ENV/
 credentials*
 secrets*
 
-# Logs, temporary exports, and scanner reports
+# Logs, temporary charts, and scanner reports
 *.log
 *.tmp
 .satyart_tmp_*
 bandit*.json
 gitleaks*
-examples/output/exports/interactive/
+*.tar.gz
+.ipynb_checkpoints/
+.venv-*/
+*.png
+!examples/output/**/*.png
+!references/**/*.png
 
 # OS / IDE artifacts
 .DS_Store

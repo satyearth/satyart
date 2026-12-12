@@ -15,7 +15,7 @@ authors = [
 ]
 keywords = ["visualization", "charts", "beautification", "matplotlib", "seaborn", "plotly", "altair", "bokeh", "design"]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
     "Intended Audience :: Science/Research",
     "Programming Language :: Python :: 3",

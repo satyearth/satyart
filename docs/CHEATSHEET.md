@@ -1,4 +1,4 @@
-# SatyArt Quick Reference
+# SatyArt 1.0.0 Quick Reference
 
 ```python
 import satyart
@@ -32,7 +32,7 @@ Use this for Altair, Polars plotting, Plotnine, HoloViews, and hvPlot.
 
 ## Native saving
 
-SatyArt only beautifies charts. Save with the library's native API:
+Save the Matplotlib figure after styling and before `plt.show()`.
 
 ```python
 fig.savefig("chart.png", dpi=300)

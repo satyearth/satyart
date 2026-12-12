@@ -2,13 +2,24 @@
 
 All notable changes to **SatyArt** (`satyart`) will be documented in this file.
 
-## [0.2.1]
+## [1.0.0] — First stable release
 
-- Reapply styles after chart edits and validate each figure in mixed axes collections.
-- Preserve axis limits, inversion, autoscaling, heatmap normalization, user palettes, marker sizes, Altair configuration and HoloViews hooks.
-- Propagate backend styling errors and release identity-tracking entries when charts are collected.
-- Support older backend property names and run cross-platform CI for Python 3.9 through 3.14.
-- Include all 16 ecosystems in the optional `all` extra.
+The public API remains `satyart.beautify(target=None, style="normal")` and `satyart.__version__`. Both styles are free. The core has no mandatory dependencies.
+
+### Fixed since 0.2.0
+
+- Refresh new and edited artists, traces, glyphs, series and layers on repeated calls. Replace generated labels, tracks and obsolete heatmap colorbars without removing user annotations.
+- Validate all figures in mixed axes collections before styling. Reject closed figures even if their number has been reused.
+- Preserve limits, inverted and logarithmic axes, autoscaling, heatmap normalization, scatter sizes, point colors, custom markers and area fills.
+- Respect Plotly color arrays, custom colorways, callbacks and UI state, Bokeh glyph edits and PyECharts palettes.
+- Keep Altair configuration and edits across copies and style changes. Compose HoloViews hooks without duplicating them or modifying the original chart.
+- Release weak style records when charts are collected, including unhashable Plotnine objects. Surface backend failures to callers.
+- Handle older backend properties, including Plotnine legend spacing and Plotly versions without rounded bars.
+
+### Compatibility
+
+- The optional `all` extra covers all 16 ecosystems. CI covers Python 3.9–3.14 on Windows, Linux and macOS, with separate minimum-version checks.
+- See [dependency guidance](docs/COMPATIBILITY.md#dependency-security) before using older libraries. The historical minimum test stack has known advisories.
 
 ## [0.2.0]
 

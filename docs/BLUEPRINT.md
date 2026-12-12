@@ -8,7 +8,7 @@ SatyArt is a dependency-free Python package focused on one public functional API
 satyart.beautify(target=None, style="normal")
 ```
 
-SatyArt does not export files or provide replacement save APIs.
+The plotting library handles saving and display.
 
 ## Core flow
 
@@ -31,7 +31,7 @@ can_handle(target) -> bool
 beautify(target, style="normal") -> Any
 ```
 
-Adapters preserve chart data and interactive handlers. Declarative adapters copy objects before applying style. Imperative adapters mutate and return the original target.
+Adapters preserve chart data and interactive handlers. Declarative adapters style copies and may reuse already styled objects. Imperative adapters mutate and return the original target.
 
 ## Design system
 

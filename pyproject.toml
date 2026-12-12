@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "satyart"
-version = "0.2.1"
+version = "1.0.0"
 description = "One Line. Beautiful Charts. Universal chart beautification for Python visualization libraries."
 readme = "README.md"
 license = "MIT"

@@ -1,6 +1,6 @@
 # SatyArt User Guide
 
-SatyArt beautifies charts you have already created.
+SatyArt 1.0.0 beautifies charts you have already created.
 
 ## Install
 
@@ -22,8 +22,11 @@ Always import `satyart` directly without an alias.
 import matplotlib.pyplot as plt
 import satyart
 
-plt.bar(["Jan", "Feb", "Mar"], [120, 180, 150])
+fig, ax = plt.subplots()
+ax.bar(["Jan", "Feb", "Mar"], [120, 180, 150])
 satyart.beautify()
+# Optional before display
+# fig.savefig("chart.png", dpi=300)
 plt.show()
 ```
 
@@ -77,13 +80,13 @@ Imperative libraries mutate and return their target:
 
 ## Saving charts
 
-SatyArt does not export files. Use the native save function of your plotting library:
+Save after styling and before display. For the Matplotlib figure above, use
 
 ```python
 fig.savefig("chart.png", dpi=300)
 ```
 
-Plotly, Altair, Bokeh, HoloViews, and other interactive libraries provide their own native save or display methods.
+For a styled Plotly figure, use `fig.write_html("chart.html", include_plotlyjs=True)` for a self-contained interactive file.
 
 ## Notebooks
 

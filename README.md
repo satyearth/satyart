@@ -12,9 +12,11 @@
 pip install satyart
 ```
 
-Use Python 3.9 or later. Install your plotting library separately, or install all 16 ecosystems with `pip install "satyart[all]"`.
+SatyArt 1.0.0 supports Python 3.9–3.14. Use a maintained Python version and up-to-date plotting libraries. Install your preferred library separately, or install all 16 ecosystems with `pip install "satyart[all]"`.
 
 ## Beautify
+
+Create a chart first. Choose one of the six calls below. Here, `fig` is your chart or figure.
 
 ```python
 import satyart
@@ -35,7 +37,7 @@ For declarative libraries, keep the returned chart:
 chart = satyart.beautify(chart, style="premium")
 ```
 
-Run beautify before closing or displaying a Matplotlib figure. Use your plotting library's native save or export function to save charts.
+For Matplotlib, style the figure in the same cell where you create it. To save it, call `fig.savefig("chart.png", dpi=300)` before `plt.show()`.
 
 ## Styles
 
@@ -63,7 +65,7 @@ Both styles are completely free:
 - One-line beautification for existing charts.
 - Normal and Premium styles with clean switching and repeated-call safety.
 - Preserves chart data, labels, axis scales, chart types, and interactivity.
-- Bundled offline fonts, lazy imports, and zero mandatory plotting dependencies.
+- Local processing, bundled offline fonts, lazy imports, and zero mandatory dependencies.
 
 ## Compatibility
 
@@ -75,4 +77,4 @@ Matplotlib, Seaborn, Pandas, Plotly, Plotly Express, Altair, Bokeh, PyECharts, P
 
 ## Links
 
-[Developer](https://github.com/satyearth) · [Documentation](https://github.com/satyearth/satyart#readme) · [Releases](https://github.com/satyearth/satyart/releases) · [MIT License](https://github.com/satyearth/satyart/blob/main/LICENSE)
+[Developed by Satyarth Ranjan](https://github.com/satyearth) · [Documentation](https://github.com/satyearth/satyart#readme) · [Releases](https://github.com/satyearth/satyart/releases) · [MIT License](https://github.com/satyearth/satyart/blob/main/LICENSE)

@@ -1,6 +1,6 @@
 # SatyArt API Reference
 
-**Version:** `0.2.0`
+**Version** `1.0.0`
 
 SatyArt has one public functional API:
 
@@ -43,7 +43,7 @@ satyart.beautify(fig, "premium")
 
 ### Return value
 
-The beautified target is returned. Imperative backends mutate and return the target. Declarative backends return a styled copy, so assign the result:
+Imperative backends update and return the target. Declarative backends can return a new chart or reuse an already styled object. Always keep the result.
 
 ```python
 chart = satyart.beautify(chart, style="premium")
@@ -56,7 +56,7 @@ chart = satyart.beautify(chart, style="premium")
 - Chart data, axis scales, labels, chart type, semantic colors, and interactivity remain intact.
 - Core import is dependency-free and performs no global Matplotlib configuration.
 - Run beautify before closing a Matplotlib figure.
-- Save charts using the plotting library's native save/export function.
+- Save with the plotting library's native method before display.
 
 ## Exceptions
 
@@ -65,7 +65,6 @@ All exceptions inherit from `SatyArtError`:
 - `NoActiveChartError`: no active open Matplotlib figure or an explicitly closed figure.
 - `EmptyChartError`: target has no axes or renderable chart.
 - `UnsupportedChartError`: target is not supported.
-- `BackendUnavailableError`: required optional visualization backend is unavailable.
 - `InvalidStyleError`: style is not `"normal"` or `"premium"`.
 
-`satyart.export()` is intentionally not part of SatyArt 0.2.0. It was removed as a breaking change.
+Errors raised by a plotting library can also propagate to the caller.

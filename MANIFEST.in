@@ -1,0 +1,3 @@
+include examples/generate_all_charts_showcase.py
+include examples/generate_reference_gallery.py
+include examples/satyart.ipynb

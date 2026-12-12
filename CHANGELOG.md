@@ -15,6 +15,7 @@ The public API remains `satyart.beautify(target=None, style="normal")` and `saty
 - Keep Altair configuration and edits across copies and style changes. Compose HoloViews hooks without duplicating them or modifying the original chart.
 - Release weak style records when charts are collected, including unhashable Plotnine objects. Surface backend failures to callers.
 - Handle older backend properties, including Plotnine legend spacing and Plotly versions without rounded bars.
+- Include both gallery generators used by the visual tests and the example notebook in the source distribution.
 
 ### Compatibility
 
